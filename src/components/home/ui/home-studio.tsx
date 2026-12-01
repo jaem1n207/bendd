@@ -10,6 +10,7 @@ import {
   NotebookPen,
   type LucideIcon,
 } from 'lucide-react';
+import NextLink from 'next/link';
 import { IntentLink as Link } from '@/components/ui/intent-link';
 import type { ReactNode } from 'react';
 
@@ -91,6 +92,12 @@ export function HomeStudio({
           </div>
           <HomeProfile />
           <ConnectionGlobe />
+          <div className={styles.atlasEntry}>
+            <NextLink href="/travel-atlas" prefetch={false}>
+              여행 사진첩 · Travel Atlas{' '}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </NextLink>
+          </div>
           <main id="home-content">
             <section
               className={styles.section}

@@ -1036,3 +1036,20 @@
     height: 208px;
   }
 }
+
+.atlasEntry {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.atlasEntry a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+}
+.atlasEntry a:hover {
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+}

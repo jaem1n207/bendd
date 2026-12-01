@@ -5,6 +5,7 @@ import Link from 'next/link';
 export function Signature() {
   return (
     <Link
+      data-site-signature=""
       href="/"
       className="absolute left-0 top-0 z-10 m-5 inline-block size-12 select-none lg:fixed"
     >

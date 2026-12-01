@@ -1,0 +1,212 @@
+{
+  "barcelona": [
+    {
+      "title": "Sagrada Família",
+      "src": "/travel-atlas/photos/barcelona-1.webp",
+      "author": "Maksim Sokolov (maxergon.com)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sagrada_Familia_at_night_02.jpg",
+      "demo": true,
+      "alt": "밤하늘 아래 흰빛과 호박색 조명을 받은 사그라다 파밀리아의 첨탑"
+    },
+    {
+      "title": "Barri Gòtic",
+      "src": "/travel-atlas/photos/barcelona-2.webp",
+      "author": "Llull",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Barcelona_-_Carrer_del_Bisbe.jpg",
+      "demo": true,
+      "alt": "고딕 지구 돌길 위로 창이 세 개 난 석조 다리가 걸려 있다"
+    },
+    {
+      "title": "Park Güell",
+      "src": "/travel-atlas/photos/barcelona-3.webp",
+      "author": "Andy Mitchell from Glasgow, UK",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Serpentine_Bench_in_Park_G%C3%BCell_(2924748275).jpg",
+      "demo": true,
+      "alt": "구엘 공원의 굽이치는 모자이크 벤치 너머로 보이는 바르셀로나"
+    },
+    {
+      "title": "Barceloneta",
+      "src": "/travel-atlas/photos/barcelona-4.webp",
+      "author": "subherwal from London, United Kingdom",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sunset_at_L%27Estel_Ferit,_Barceloneta_(10380980254).jpg",
+      "demo": true,
+      "alt": "해 질 무렵 바르셀로네타 모래사장의 기울어진 철제 조형물과 바닷가 호텔"
+    }
+  ],
+  "london": [
+    {
+      "title": "Tower Bridge",
+      "src": "/travel-atlas/photos/london-1.webp",
+      "author": "Fuzzypiggy",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tower_Bridge_at_Dawn.jpg",
+      "demo": true,
+      "alt": "푸른 새벽 하늘 아래 조명이 켜진 타워 브리지가 템스강에 비친다"
+    },
+    {
+      "title": "St Paul’s",
+      "src": "/travel-atlas/photos/london-2.webp",
+      "author": "Mark Fosh",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:St_Pauls_aerial_(cropped).jpg",
+      "demo": true,
+      "alt": "런던 지붕들 사이로 솟은 세인트 폴 대성당의 흰 돔"
+    },
+    {
+      "title": "Elizabeth Tower",
+      "src": "/travel-atlas/photos/london-3.webp",
+      "author": "Christian David",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster,_London.jpg",
+      "demo": true,
+      "alt": "푸른 하늘을 배경으로 올려다본 엘리자베스 타워의 시계와 첨탑"
+    },
+    {
+      "title": "London Eye",
+      "src": "/travel-atlas/photos/london-4.webp",
+      "author": "Khamtran",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:London-Eye-2009.JPG",
+      "demo": true,
+      "alt": "템스강 유람선 뒤로 보이는 흰 대관람차 런던 아이"
+    }
+  ],
+  "singapore": [
+    {
+      "title": "Supertree Grove",
+      "src": "/travel-atlas/photos/singapore-1.webp",
+      "author": "Shiny Things.",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Supertree_Grove,_Gardens_by_the_Bay,_Singapore_-_20120712-02.jpg",
+      "demo": true,
+      "alt": "정원과 물길 위로 솟은 깔때기 모양의 수퍼트리들"
+    },
+    {
+      "title": "Marina Bay",
+      "src": "/travel-atlas/photos/singapore-2.webp",
+      "author": "Supanut Arunoprayote",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_(I).jpg",
+      "demo": true,
+      "alt": "물 건너 세 타워 위를 하나의 지붕이 잇는 마리나 베이 샌즈"
+    },
+    {
+      "title": "Merlion Park",
+      "src": "/travel-atlas/photos/singapore-3.webp",
+      "author": "Bjørn Christian Tørrissen",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Singapore_Merlion_BCT.jpg",
+      "demo": true,
+      "alt": "입에서 물줄기를 내뿜는 흰 머라이언 조각상"
+    },
+    {
+      "title": "Chinatown",
+      "src": "/travel-atlas/photos/singapore-4.webp",
+      "author": "Chainwit.",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_05.jpg",
+      "demo": true,
+      "alt": "파란 하늘 아래 붉은 기둥과 여러 층의 처마가 보이는 불아사"
+    }
+  ],
+  "tokyo": [
+    {
+      "title": "Sensō-ji",
+      "src": "/travel-atlas/photos/tokyo-1.webp",
+      "author": "Akonnchiroll",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "source": "https://commons.wikimedia.org/wiki/File:Sensoji_2023.jpg",
+      "demo": true,
+      "alt": "센소지 본당 앞 넓은 마당을 걷는 방문객들"
+    },
+    {
+      "title": "Shibuya",
+      "src": "/travel-atlas/photos/tokyo-2.webp",
+      "author": "David Kernan",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Shibuya_Crossing,_Aerial.jpg",
+      "demo": true,
+      "alt": "밤에 내려다본 시부야 교차로의 보행자와 밝은 전광판"
+    },
+    {
+      "title": "Tokyo Tower",
+      "src": "/travel-atlas/photos/tokyo-3.webp",
+      "author": "Akonnchiroll",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2023.jpg",
+      "demo": true,
+      "alt": "도시 건물 사이에서 빨강과 흰색으로 솟은 도쿄 타워"
+    },
+    {
+      "title": "Meiji Jingū",
+      "src": "/travel-atlas/photos/tokyo-4.webp",
+      "author": "Akonnchiroll",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Meiji_Jingu_2023-3.jpg",
+      "demo": true,
+      "alt": "푸른 나무 사이 메이지 신궁의 마당을 건너는 참배객들"
+    }
+  ],
+  "osaka": [
+    {
+      "title": "Osaka Castle",
+      "src": "/travel-atlas/photos/osaka-1.webp",
+      "author": "663highland",
+      "license": "CC BY 2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "source": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_03bs3200.jpg",
+      "demo": true,
+      "alt": "해자와 녹지 너머 흰 오사카성 뒤에 늘어선 고층 빌딩"
+    },
+    {
+      "title": "Dōtonbori",
+      "src": "/travel-atlas/photos/osaka-2.webp",
+      "author": "Type specimen",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Osaka_Dotonbori_Ebisu_Bridge.jpg",
+      "demo": true,
+      "alt": "밤의 도톤보리 운하와 다리 주변을 밝히는 네온 간판"
+    },
+    {
+      "title": "Shinsekai",
+      "src": "/travel-atlas/photos/osaka-3.webp",
+      "author": "Sakai Yayoi",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "source": "https://commons.wikimedia.org/wiki/File:New_Tsutenkaku,_Osaka.jpg",
+      "demo": true,
+      "alt": "신세카이 골목 사이에서 올려다본 쓰텐카쿠 전망탑"
+    },
+    {
+      "title": "Umeda Sky Building",
+      "src": "/travel-atlas/photos/osaka-4.webp",
+      "author": "Kakidai",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2018_Umeda_Sky_Building.jpg",
+      "demo": true,
+      "alt": "두 고층 건물을 공중 정원이 연결한 우메다 스카이 빌딩"
+    }
+  ]
+}
