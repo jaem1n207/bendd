@@ -70,21 +70,34 @@ describe('Travel Atlas 비행', () => {
       );
     }
   });
-  it('파동이 시작되는 실제 교차로가 세로 화면과 가로 화면에 함께 보인다', () => {
+  it('파동의 발원점이 점등부터 후방 시점까지 세로·가로 화면에 머문다', () => {
     const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
     for (const [width, height] of [
       [320, 693],
       [390, 844],
       [960, 600],
     ]) {
+      const sourceAt = (t: number) =>
+        project(energySource, sampleFlight(wake, t).camera, width, height);
       for (const time of [1.43, 1.7, 1.84, 2.0, 2.18]) {
-        const { camera } = sampleFlight(wake, time);
-        const point = project(energySource, camera, width, height);
+        const point = sourceAt(time);
         expect(point.visible).toBe(true);
         expect(point.x).toBeGreaterThan(width * 0.1);
         expect(point.x).toBeLessThan(width * 0.9);
         expect(point.y).toBeGreaterThan(height * 0.2);
         expect(point.y).toBeLessThan(height * 0.8);
+      }
+
+      const frameRate = 60;
+      let previousX = sourceAt(2.18).x;
+      for (let i = 1; i <= (4.32 - 2.18) * frameRate; i++) {
+        const point = sourceAt(2.18 + i / frameRate);
+        expect(point.visible).toBe(true);
+        expect(point.x / width).toBeGreaterThan(0.1);
+        expect(point.x / width).toBeLessThan(0.9);
+        const speed = (Math.abs(point.x - previousX) / width) * frameRate;
+        expect(speed).toBeLessThan(0.3);
+        previousX = point.x;
       }
     }
   });
@@ -133,17 +146,34 @@ describe('Travel Atlas 비행', () => {
     const open = sampleFlight(wake, 1.35);
     expect(open.eye).toBe(1);
     expect(open.clarity).toBeLessThan(0.4);
-    const left = sampleFlight(wake, 1.98);
-    const right = sampleFlight(wake, 2.67);
-    expect(left.clarity).toBe(1);
-    expect(left.camera.bearing).toBeLessThan(open.camera.bearing - 12);
-    expect(right.camera.bearing).toBeGreaterThan(left.camera.bearing + 18);
+    expect(sampleFlight(wake, 1.98).clarity).toBe(1);
     expect(wake.duration).toBeLessThan(12);
     const distances = [1.2, 2.8, 4, 5.58, 7.2, 8.02].map(t =>
       separation(sampleFlight(wake, t).camera, barcelona)
     );
     expect(distances[0]).toBeGreaterThan(0.03);
     expect(distances.slice(1).every((d, i) => d < distances[i])).toBe(true);
+  });
+  it('눈을 뜬 뒤 카메라가 방향을 되짚지 않고 한 번의 선회로 기체 뒤에 정렬된다', () => {
+    const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
+    const rate = 120;
+    let previous = sampleFlight(wake, 1.32).camera.bearing;
+    const speeds: number[] = [];
+    for (let i = 1; i <= (4.52 - 1.32) * rate; i++) {
+      const { camera } = sampleFlight(wake, 1.32 + i / rate);
+      speeds.push((camera.bearing - previous) * rate);
+      previous = camera.bearing;
+    }
+    expect(Math.min(...speeds)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...speeds)).toBeLessThan(45);
+
+    const frame = sampleFlight(wake, 4.52);
+    const head = routePoint(frame, frame.routeTravel);
+    const ahead = routePoint(frame, frame.routeTravel + 0.0001);
+    const tailView = project(head, frame.camera, 960, 600, head.altitude);
+    const track = project(ahead, frame.camera, 960, 600, head.altitude);
+    expect(track.x).toBeCloseTo(tailView.x, 4);
+    expect(track.y).toBeLessThan(tailView.y);
   });
   it('실눈에서 후방 추적까지 지리 좌표 위의 한 여객기가 프레임 안을 연속해서 지난다', () => {
     const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
@@ -167,6 +197,9 @@ describe('Travel Atlas 비행', () => {
         if (i > 0) {
           expect(Math.abs(p.x / w - previous)).toBeLessThan(0.055);
         }
+        if (t >= 1.32) {
+          expect(p.x / w).toBeLessThanOrEqual(previous + 0.00001);
+        }
         if (i === 0) {
           expect(p.x / w).toBeLessThan(0.16);
         }
@@ -175,6 +208,7 @@ describe('Travel Atlas 비행', () => {
         }
         previous = p.x / w;
       }
+      expect(previous).toBeCloseTo(0.5, 2);
     }
   });
   it('눈을 뜨는 도중 목적지를 바꿔도 현재 화면 속 기체가 그대로 선회한다', () => {

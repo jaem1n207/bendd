@@ -87,6 +87,8 @@ const PASS_END = 0.56;
 const EYE_OPEN = 1.32;
 const FOCUS_CLEAR = 1.84;
 const COAST_ALTITUDE_KM = 0.64;
+const WAKE_CHASE_AT = 4.32;
+const PASS_ANGLE = 88;
 export const DESCENT_AT = 5.58;
 const TOUCHDOWN = 8.02;
 const AIRLINER_SPAN = 278;
@@ -135,16 +137,14 @@ const COAST_APPROACH: readonly FlightKnot[] = [
   [0.68, 0.988, 0.14],
   [1, 1, 0],
 ];
-// Seconds, fraction of the frame width, widths per second. The camera catches
-// the passing jet on the right shoulder, then pans back along its heading.
+// Seconds, fraction of the frame width, widths per second. Once the jet
+// reaches the right shoulder, ease it into the rear view in one pass.
 const PASS_PAN: readonly FlightKnot[] = [
   [0, -0.465, 1.56],
   [0.27, -0.035, 1.52],
   [PASS_END, 0.196, 0.39],
   [0.86, 0.245, 0],
-  [1.72, 0.184, -0.076],
-  [2.55, 0.073, -0.14],
-  [3.38, 0, 0],
+  [WAKE_CHASE_AT, 0, 0],
 ];
 const COAST_DEPARTURE: readonly FlightKnot[] = [
   [0, 0.004, 0.018],
@@ -745,10 +745,9 @@ export function sampleFlight(
   let origin: Position = from;
   if (mode === FlightMode.Wake) {
     const t = seconds;
-    const rise = smooth(segment(t, 2.75, DESCENT_AT));
     const approach = segment(t, DESCENT_AT, TOUCHDOWN);
     const descent = flightCurve(approach, GLIDE_ZOOM);
-    const climbRange = logMix(8.5, 680, smooth(segment(t, 2.7, 4.65)));
+    const climbRange = logMix(8.5, 680, smooth(segment(t, FOCUS_CLEAR, 4.65)));
     const coastRange =
       climbRange <= 120
         ? climbRange
@@ -758,44 +757,29 @@ export function sampleFlight(
     const remaining = 1 - flightCurve(approach, COAST_APPROACH);
     routeTravel =
       t < DESCENT_AT ? flightCurve(t, COAST_DEPARTURE) : 1 - 0.31 * remaining;
-    const wideFocus =
-      t < DESCENT_AT
-        ? routeTravel -
-          0.002 * smooth(segment(t, 2.45, 3.0)) -
-          0.088 * rise ** 1.18
-        : 1 - 0.4 * remaining;
-    const acquire = smooth(segment(t, 2.9, 4.24));
+    const acquire = smooth(segment(t, 2.9, WAKE_CHASE_AT));
     const release = smooth(segment(t, 6.22, 7.54));
     const coastalPitch = mix(8, 30, smooth(segment(t, 0.35, 1.65)));
-    const coastalBearing = mix(-38, -24, smooth(segment(t, 0.28, EYE_OPEN)));
+    const focus = mix(routeTravel, 1 - 0.4 * remaining, release);
+    const position = greatCircle(DEPARTURE, to, focus);
+    // Orbit around the flight path. The same lens keeps the ground and jet
+    // together while the broadside angle closes to the local course.
+    const turn = smooth(segment(t, 0.28, WAKE_CHASE_AT));
+    const bearing = courseAt(position, to) - PASS_ANGLE * (1 - turn);
+    const approachBearing = mix(9, to.bearing, descent);
     follow = acquire * (1 - release);
     tracking = 1;
-    const focus = mix(wideFocus, routeTravel, follow);
-    const glance =
-      -15 * smooth(segment(t, 1.46, 1.98)) +
-      26 * smooth(segment(t, 1.98, 2.67)) -
-      11 * smooth(segment(t, 2.67, 3.38));
     steer = smooth(segment(t, 1.5, 2.9)) * (1 - smooth(segment(t, 6.99, 7.77)));
     camera = {
-      ...greatCircle(DEPARTURE, to, focus),
+      ...position,
       range,
       pitch: mix(mix(coastalPitch, CHASE_PITCH, acquire), to.pitch, release),
-      bearing:
-        mix(mix(coastalBearing, 9, rise), to.bearing, descent) +
-        13 * Math.sin(rise * Math.PI) +
-        glance,
+      bearing: turnTowards(bearing, approachBearing, release),
       framing: CHASE_FRAMING * follow,
       trim: 0,
       lateral: 0,
       panX: flightCurve(t, PASS_PAN),
     };
-    const bearing = turnTowards(camera.bearing, courseAt(camera, to), 1);
-    camera.lateral =
-      PAN_SPAN *
-      Math.tanh((bearing - camera.bearing) / 28) *
-      acquire *
-      (1 - smooth(segment(t, 3.95, 5.9)));
-    camera.bearing = mix(camera.bearing, bearing, follow);
     descentCloudTravel = segment(t, 5.91, 7.22);
     cloudCrossing =
       smooth(segment(t, 5.91, 6.57)) * (1 - smooth(segment(t, 6.57, 7.22)));
