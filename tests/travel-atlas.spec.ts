@@ -526,7 +526,9 @@ test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도
     .poll(() =>
       rail.evaluate(async el => {
         const offset = () =>
-          Math.abs(el.scrollLeft - (2 * el.scrollWidth) / el.childElementCount);
+          Math.abs(
+            el.scrollLeft - 2 * el.querySelector('[data-sheet]')!.clientWidth
+          );
         const start = offset();
         await new Promise<void>(done =>
           requestAnimationFrame(() => requestAnimationFrame(() => done()))
@@ -539,6 +541,13 @@ test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도
   await expect
     .poll(() => album.evaluate(el => el.scrollHeight - el.clientHeight))
     .toBe(0);
+  await page.keyboard.press('ArrowLeft');
+  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect
+    .poll(() => rail.evaluate(el => el.scrollLeft / el.clientWidth))
+    .toBeCloseTo(1);
+  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
   const cover = page.getByRole('button', { name: 'London 사진첩 열기' });
@@ -546,6 +555,88 @@ test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도
   await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
   await album.getByRole('button', { name: '사진 닫기' }).click();
   await expect(cover).toBeFocused();
+});
+
+test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지도 자리로 돌아간다', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const corner = await page.evaluate(async () => {
+    const card =
+      document.querySelectorAll<HTMLButtonElement>('[data-print]')[1];
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await new Promise(requestAnimationFrame);
+    const viewer = document.querySelector('dialog[open]')!;
+    const moving = viewer.querySelector('[data-moving-paper]')!;
+    const animations = viewer.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+    const map = card.getBoundingClientRect(),
+      sheet = moving.getBoundingClientRect();
+    const error = Math.max(
+      Math.abs(map.left - sheet.left),
+      Math.abs(map.top - sheet.top),
+      Math.abs(map.right - sheet.right),
+      Math.abs(map.bottom - sheet.bottom)
+    );
+    for (const animation of animations) {
+      animation.play();
+    }
+    return error;
+  });
+  expect(corner).toBeLessThan(1);
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByRole('heading')).toHaveText('Barri Gòtic');
+  await expect(viewer.locator('[data-moving-paper]')).toHaveCount(0);
+  const turn = await viewer.evaluate(async el => {
+    const film = el.querySelectorAll<HTMLButtonElement>('nav [aria-pressed]');
+    film[3].dispatchEvent(
+      new MouseEvent('click', { bubbles: true, detail: 1 })
+    );
+    await new Promise(requestAnimationFrame);
+    const sheets = Array.from(el.querySelectorAll('[data-sheet]'));
+    const faces = el
+      .getAnimations({ subtree: true })
+      .filter(a =>
+        sheets.some(
+          s => a.effect instanceof KeyframeEffect && a.effect.target === s
+        )
+      );
+    for (const a of faces) {
+      a.pause();
+      a.currentTime = Number(a.effect!.getTiming().duration) * 0.4;
+    }
+    const moving = sheets.flatMap((s, i) =>
+      getComputedStyle(s).visibility === 'visible' ? [i] : []
+    );
+    for (const a of faces) {
+      a.play();
+    }
+    return moving;
+  });
+  expect(turn).toEqual([1, 3]);
+  await expect(viewer.getByRole('heading')).toHaveText('Barceloneta');
+  await expect
+    .poll(() =>
+      viewer.evaluate(el => el.getAnimations({ subtree: true }).length)
+    )
+    .toBe(0);
+  const returning = await viewer.evaluate(async el => {
+    el.querySelector<HTMLButtonElement>('[aria-label="사진 닫기"]')!.click();
+    await new Promise(requestAnimationFrame);
+    return document
+      .querySelector('[data-print][data-in-transit]')
+      ?.getAttribute('aria-label');
+  });
+  expect(returning).toBe('Barceloneta 사진 열기');
+  await expect(viewer).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Barri Gòtic 사진 열기' })
+  ).toBeFocused();
+  await expect(page.locator('[data-in-transit]')).toHaveCount(0);
 });
 
 test('일본 메뉴 키보드 탐색과 재생 중 모션 감소', async ({ page }) => {

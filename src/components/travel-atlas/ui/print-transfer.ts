@@ -1,0 +1,244 @@
+import styles from '@/components/travel-atlas/ui/photo-album.module.css';
+
+export type AlbumSide = 'map' | 'album';
+const PATH_EASING = 'cubic-bezier(.39,0,.22,1)';
+const RETURN_SPEED = 1.22;
+
+// Express the map crop and its paper in the coordinate system of the uncut album photo.
+function printCrop(
+  width: number,
+  height: number,
+  windowWidth: number,
+  windowHeight: number,
+  zoom: number
+) {
+  const scale = Math.max(windowWidth / width, windowHeight / height) * zoom;
+  const dx = (windowWidth - width * scale) / 2;
+  const dy = (windowHeight - height * scale) / 2;
+  return { scale, dx, dy, inset: `inset(${-dy / scale}px ${-dx / scale}px)` };
+}
+
+function viewportMatrix(card: HTMLElement, css: CSSStyleDeclaration) {
+  const parent = card.offsetParent?.getBoundingClientRect();
+  const [ox, oy] = css.transformOrigin.split(' ').map(parseFloat);
+  return new DOMMatrix()
+    .translate(
+      (parent?.left ?? 0) + parseFloat(css.left) + ox,
+      (parent?.top ?? 0) + parseFloat(css.top) + oy
+    )
+    .multiply(
+      new DOMMatrix(css.transform === 'none' ? undefined : css.transform)
+    )
+    .translate(-ox, -oy);
+}
+
+export function transferPrint(
+  dialog: HTMLDialogElement,
+  card: HTMLButtonElement,
+  hero: HTMLImageElement,
+  destination: AlbumSide,
+  onFinish: (side: AlbumSide) => void
+) {
+  const thumb = card.querySelector('img');
+  const aperture = thumb?.parentElement;
+  const desk = dialog.querySelector<HTMLElement>('[data-album-desk]');
+  if (!thumb || !aperture || !desk || !card.isConnected) {
+    return;
+  }
+  const target = hero.getBoundingClientRect();
+  const css = getComputedStyle(card);
+  const border = parseFloat(getComputedStyle(hero).borderTopWidth);
+  const imageCss = getComputedStyle(hero);
+  const w = parseFloat(imageCss.width),
+    h = parseFloat(imageCss.height);
+  const rw = w + 2 * border,
+    rh = h + 2 * border;
+  const cardWidth = parseFloat(css.width),
+    cardHeight = parseFloat(css.height);
+  const windowCss = getComputedStyle(aperture);
+  const cw = parseFloat(windowCss.width),
+    ch = parseFloat(windowCss.height);
+  if (Math.min(w, h, cw, ch, cardWidth, cardHeight) <= 0) {
+    return;
+  }
+  const zoom = getComputedStyle(thumb).transform;
+  const crop = printCrop(
+    w,
+    h,
+    cw,
+    ch,
+    zoom === 'none' ? 1 : new DOMMatrix(zoom).a
+  );
+  const x =
+    parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft) + crop.dx;
+  const y =
+    parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop) + crop.dy;
+  const sourceMatrix = viewportMatrix(card, css)
+    .translate(x, y)
+    .scale(crop.scale);
+  let endMatrix = new DOMMatrix().translate(
+    target.left + border,
+    target.top + border
+  );
+  const sheet = hero.parentElement;
+  if (sheet && getComputedStyle(sheet).transform !== 'none') {
+    const frame = getComputedStyle(sheet);
+    const px =
+      (parseFloat(frame.width) -
+        rw +
+        parseFloat(frame.paddingLeft) -
+        parseFloat(frame.paddingRight)) /
+      2;
+    const py =
+      (parseFloat(frame.height) -
+        rh +
+        parseFloat(frame.paddingTop) -
+        parseFloat(frame.paddingBottom)) /
+      2;
+    endMatrix = viewportMatrix(sheet, frame).translate(
+      px + border,
+      py + border
+    );
+  }
+  const source = card.getBoundingClientRect();
+  const travel = Math.hypot(
+    target.x + target.width / 2 - source.x - source.width / 2,
+    target.y + target.height / 2 - source.y - source.height / 2
+  );
+  const duration = Math.min(410, Math.round(280 + travel * 0.16));
+  const plane = document.createElement('div');
+  plane.className = styles.transfer;
+  plane.setAttribute('aria-hidden', 'true');
+  plane.inert = true;
+  plane.style.width = `${w}px`;
+  plane.style.height = `${h}px`;
+
+  const paper = card.cloneNode(true) as HTMLButtonElement;
+  paper.removeAttribute('data-print');
+  paper.removeAttribute('aria-label');
+  paper.dataset.movingPaper = '';
+  const copyWindow = paper.querySelector<HTMLElement>('span');
+  if (copyWindow) {
+    copyWindow.replaceChildren();
+    copyWindow.style.visibility = 'hidden';
+  }
+  Object.assign(paper.style, {
+    position: 'absolute',
+    inset: '0 auto auto 0',
+    margin: '0',
+    width: `${cardWidth}px`,
+    height: `${cardHeight}px`,
+    visibility: 'visible',
+    opacity: '1',
+    transformOrigin: '0 0',
+    pointerEvents: 'none',
+  });
+  const white = document.createElement('span');
+  white.className = styles.paperWhite;
+  paper.append(white);
+  const photo = document.createElement('div');
+  photo.className = styles.travelPhoto;
+  const preview = document.createElement('img');
+  preview.alt = '';
+  preview.src = thumb.currentSrc || thumb.src;
+  photo.append(preview);
+  let waitingForPrint = false;
+  function sharpen() {
+    if (hero.naturalWidth && hero.currentSrc) {
+      preview.src = hero.currentSrc;
+    }
+    if (waitingForPrint) {
+      finishAt('album');
+    }
+  }
+  if (hero.complete) {
+    sharpen();
+  } else {
+    hero.addEventListener('load', sharpen, { once: true });
+    hero.addEventListener('error', sharpen, { once: true });
+  }
+  plane.append(paper, photo);
+  dialog.append(plane);
+  card.dataset.inTransit = '';
+  hero.dataset.inTransit = '';
+  const effects: Animation[] = [];
+  function animate(node: Element, keyframes: Keyframe[]) {
+    const effect = node.animate(keyframes, {
+      duration,
+      easing: PATH_EASING,
+      fill: 'both',
+    });
+    effects.push(effect);
+    return effect;
+  }
+  const clock = animate(plane, [
+    { transform: sourceMatrix.toString(), opacity: Number(css.opacity) },
+    { transform: endMatrix.toString(), opacity: 1 },
+  ]);
+  animate(paper, [
+    {
+      transform: `translate(${-x / crop.scale}px, ${-y / crop.scale}px) scale(${1 / crop.scale})`,
+    },
+    {
+      transform: `translate(${-border}px, ${-border}px) scale(${rw / cardWidth}, ${rh / cardHeight})`,
+    },
+  ]);
+  animate(photo, [{ clipPath: crop.inset }, { clipPath: 'inset(0px 0px)' }]);
+  animate(white, [
+    { opacity: 0 },
+    { opacity: 1, offset: 0.52 },
+    { opacity: 1 },
+  ]);
+  animate(desk, [
+    { opacity: 0 },
+    { opacity: 0, offset: 0.24 },
+    { opacity: 1, offset: 0.88 },
+    { opacity: 1 },
+  ]);
+  const shade = dialog.querySelector<HTMLElement>('[data-album-shade]');
+  if (shade) {
+    animate(shade, [
+      { opacity: 0 },
+      { opacity: 0.87, offset: 0.48 },
+      { opacity: 1 },
+    ]);
+  }
+  function close() {
+    if (Number(clock.currentTime) <= 1) {
+      finishAt('map');
+      return;
+    }
+    waitingForPrint = false;
+    for (const effect of effects) {
+      effect.updatePlaybackRate(-RETURN_SPEED);
+      effect.play();
+    }
+  }
+  function cancel() {
+    clock.onfinish = null;
+    effects.forEach(effect => effect.cancel());
+    hero.removeEventListener('load', sharpen);
+    hero.removeEventListener('error', sharpen);
+    delete card.dataset.inTransit;
+    delete hero.dataset.inTransit;
+    plane.remove();
+  }
+  function finishAt(side: AlbumSide) {
+    cancel();
+    onFinish(side);
+  }
+  clock.onfinish = () => {
+    if (clock.playbackRate > 0 && !hero.complete) {
+      waitingForPrint = true;
+      return;
+    }
+    finishAt(clock.playbackRate < 0 ? 'map' : 'album');
+  };
+  if (destination === 'map') {
+    effects.forEach(effect => {
+      effect.currentTime = duration;
+    });
+    close();
+  }
+  return { close, cancel };
+}

@@ -1,5 +1,6 @@
 .viewer {
   --stock: 41 42% 94%;
+  --rim: 4px;
   --type: 30 19% 14%;
   --muted-type: 35 12% 34%;
   --grain: url('/travel-atlas/paper-grain.png');
@@ -24,8 +25,41 @@
   display: flex;
 }
 .viewer::backdrop {
-  background: hsl(var(--space) / 0.82);
+  background: transparent;
 }
+.shade {
+  position: fixed;
+  inset: 0;
+  background: hsl(var(--space) / 0.82);
+  pointer-events: none;
+}
+.transfer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.paperWhite,
+.travelPhoto,
+.travelPhoto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.paperWhite {
+  background: hsl(var(--white));
+}
+.travelPhoto {
+  overflow: hidden;
+}
+.print[data-in-transit] {
+  visibility: hidden;
+}
+
 .desk {
   position: relative;
   width: min(100%, 1090px);
@@ -245,7 +279,7 @@
 }
 .rail {
   grid-area: photo;
-  display: flex;
+  position: relative;
   align-self: stretch;
   min-width: 0;
   min-height: 0;
@@ -260,24 +294,54 @@
 .strip::-webkit-scrollbar {
   display: none;
 }
+.track {
+  position: relative;
+  height: 100%;
+}
+.snap {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.pile {
+  position: sticky;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rail[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
 .slide {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 0 0 100%;
+  visibility: hidden;
+  user-select: none;
+  transform-origin: 65% 74%;
+  container-type: size;
   align-items: center;
   justify-content: center;
   min-width: 0;
   min-height: 0;
   padding: var(--gutter) var(--gutter) 11px;
-  scroll-snap-align: start;
 }
 .print {
+  box-sizing: content-box;
   display: block;
   width: auto;
   height: auto;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: calc(100% - 2 * var(--rim));
+  max-height: calc(100% - 2 * var(--rim));
+  background-size: 100% 100%;
+  background-origin: content-box;
+  background-repeat: no-repeat;
   object-fit: contain;
-  border: 4px solid hsl(var(--white));
+  border: var(--rim) solid hsl(var(--white));
   box-shadow:
     0 0 0 1px hsl(var(--type) / 0.09),
     0 2px 3px hsl(var(--type) / 0.16),
@@ -384,10 +448,10 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .viewer[data-lift='true'] .folio {
+  .viewer[data-cover][data-lift='true'] .folio {
     animation: unfold 235ms cubic-bezier(0.18, 0.82, 0.26, 1);
   }
-  .viewer[data-lift='true'] .seal {
+  .viewer[data-cover][data-lift='true'] .seal {
     animation: stamp 170ms 80ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
   }
   .arrow:active,
@@ -398,7 +462,7 @@
 @keyframes unfold {
   from {
     opacity: 0.65;
-    transform: translate(var(--pickup-x), var(--pickup-y)) scale(0.986);
+    transform: translateY(6px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -516,8 +580,8 @@
   .slide {
     padding: 13px var(--gutter) 4px;
   }
-  .print {
-    border-width: 3px;
+  .viewer {
+    --rim: 3px;
   }
   .note {
     padding: 9px calc(var(--gutter) + 3px) 0;

@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, PlaneLanding, X } from 'lucide-react';
 import Image from 'next/image';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { airportStamps } from '@/components/travel-atlas/model/airport-stamps';
 import {
@@ -11,19 +11,28 @@ import {
   type Photo,
 } from '@/components/travel-atlas/model/cities';
 import styles from '@/components/travel-atlas/ui/photo-album.module.css';
+import { createPrintDeck } from '@/components/travel-atlas/ui/print-deck';
+import {
+  transferPrint,
+  type AlbumSide,
+} from '@/components/travel-atlas/ui/print-transfer';
 
 const REDUCE = '(prefers-reduced-motion: reduce)';
 const PREPARED_PRINT_EDGE = 960;
 const frameNumber = (index: number) => String(index + 1).padStart(2, '0');
 
-function frameWidth(rail: HTMLElement) {
-  return rail.scrollWidth / rail.childElementCount;
+function sizePrint(width: number, height: number, limit = width) {
+  return {
+    width: `min(${limit}px, calc(100cqw - 2 * var(--rim)), calc((100cqh - 2 * var(--rim)) * ${width / height}))`,
+    aspectRatio: `auto ${width} / ${height}`,
+  };
 }
 
 type Props = {
   photos: Photo[];
   start: number;
   opener: HTMLButtonElement;
+  input: 'pointer' | 'keyboard';
   cityId: CityId;
   onClose: () => void;
 };
@@ -94,58 +103,129 @@ function PhotoCredit({ photo }: { photo: Photo }) {
   );
 }
 
-export function PhotoViewer({ photos, start, cityId, onClose, opener }: Props) {
+export function PhotoViewer({
+  photos,
+  start,
+  cityId,
+  onClose,
+  opener,
+  input,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const selected = useRef(start);
-  const scrollingTo = useRef<number | null>(null);
-  const [index, setIndex] = useState(start);
+  const deck = useRef<ReturnType<typeof createPrintDeck> | null>(null);
+  const pickup = useRef<ReturnType<typeof transferPrint>>(undefined);
+  const closing = useRef(false);
+  const [view, setView] = useState<{ index: number; keep: number[] }>({
+    index: start,
+    keep: [],
+  });
+  const { index, keep } = view;
   const photo = photos[index];
 
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    const slides = rail.current!;
-    const reduced = matchMedia(REDUCE);
-    el.dataset.lift = String(!opener.matches(':focus-visible'));
-    const source = opener.getBoundingClientRect();
-    const dx = source.left + source.width / 2 - innerWidth / 2;
-    const dy = source.top + source.height / 2 - innerHeight / 2;
-    const distance = Math.max(1, Math.hypot(dx, dy));
-    el.style.setProperty('--pickup-x', `${(12 * dx) / distance}px`);
-    el.style.setProperty('--pickup-y', `${(12 * dy) / distance}px`);
-    el.showModal();
-    function align() {
-      scrollingTo.current = null;
-      slides.scrollTo({
-        left: selected.current * frameWidth(slides),
-        behavior: 'instant',
+  function stopPickup() {
+    pickup.current?.cancel();
+    pickup.current = undefined;
+  }
+  const travel = useCallback(
+    (side: AlbumSide, frame = selected.current) => {
+      const el = dialog.current;
+      const card =
+        opener.parentElement?.querySelectorAll<HTMLButtonElement>(
+          '[data-print]'
+        )[frame];
+      const hero = rail.current
+        ?.querySelectorAll<HTMLElement>('[data-sheet]')
+        [frame]?.querySelector('img');
+      if (!el || !opener.hasAttribute('data-print') || !card || !hero) {
+        return;
+      }
+      pickup.current = transferPrint(el, card, hero, side, arrived => {
+        pickup.current = undefined;
+        if (arrived === 'map') {
+          onClose();
+        }
       });
+    },
+    [opener, onClose]
+  );
+  function dismiss() {
+    if (closing.current || input === 'keyboard' || matchMedia(REDUCE).matches) {
+      stopPickup();
+      onClose();
+      return;
     }
-    align();
-    let width = slides.clientWidth;
+    closing.current = true;
+    if (pickup.current) {
+      pickup.current.close();
+      return;
+    }
+    travel('map', deck.current?.hold());
+    if (!pickup.current) {
+      onClose();
+    }
+  }
+  useLayoutEffect(() => {
+    const el = dialog.current!,
+      slides = rail.current!;
+    const reduced = matchMedia(REDUCE);
+    el.showModal();
+    deck.current = createPrintDeck(slides, start, (next, held) => {
+      selected.current = next;
+      setView(prev =>
+        prev.index === next && !prev.keep.length && !held.length
+          ? prev
+          : { index: next, keep: held }
+      );
+    });
+    if (input === 'pointer' && !reduced.matches) {
+      travel('album');
+    }
+    function settle() {
+      stopPickup();
+      if (closing.current) {
+        onClose();
+        return;
+      }
+      deck.current?.align();
+    }
+    let cw = el.clientWidth,
+      ch = el.clientHeight;
     const observer = new ResizeObserver(() => {
-      if (slides.clientWidth !== width) {
-        width = slides.clientWidth;
-        align();
+      if (el.clientWidth !== cw || el.clientHeight !== ch) {
+        cw = el.clientWidth;
+        ch = el.clientHeight;
+        settle();
       }
     });
-    observer.observe(slides);
-    function settleMotion() {
+    observer.observe(el);
+    function preference() {
       if (reduced.matches) {
-        align();
+        settle();
       }
     }
-    reduced.addEventListener('change', settleMotion);
+    function visibility() {
+      if (document.hidden) {
+        settle();
+      }
+    }
+    reduced.addEventListener('change', preference);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
       observer.disconnect();
-      reduced.removeEventListener('change', settleMotion);
+      reduced.removeEventListener('change', preference);
+      document.removeEventListener('visibilitychange', visibility);
+      stopPickup();
+      deck.current?.destroy();
+      deck.current = null;
       el.close();
       if (opener.isConnected) {
         opener.focus({ preventScroll: true });
       }
     };
-  }, [opener]);
+  }, [opener, input, start, onClose, travel]);
 
   useLayoutEffect(() => {
     const roll = strip.current;
@@ -162,71 +242,76 @@ export function PhotoViewer({ photos, start, cityId, onClose, opener }: Props) {
     }
   }, [index]);
 
-  function select(next: number, detail: number) {
-    const slides = rail.current!;
-    const width = frameWidth(slides);
-    const adjacent = Math.abs(slides.scrollLeft - next * width) <= width + 1;
-    const smooth = adjacent && detail > 0 && !matchMedia(REDUCE).matches;
-    scrollingTo.current = next;
-    selected.current = next;
-    setIndex(next);
-    slides.scrollTo({
-      left: next * width,
-      behavior: smooth ? 'smooth' : 'instant',
-    });
+  function preparePrint(image: HTMLImageElement | null, i: number) {
+    if (!image) {
+      return;
+    }
+    const { width, height } = photos[i];
+    if (image.naturalWidth) {
+      if (!width || !height) {
+        Object.assign(
+          image.style,
+          sizePrint(image.naturalWidth, image.naturalHeight)
+        );
+      }
+      image.style.removeProperty('background-image');
+      return;
+    }
+    const card = opener
+      .closest('main')
+      ?.querySelectorAll<HTMLElement>('[data-print]')[i];
+    const thumb =
+      card?.querySelector('img') ??
+      strip.current?.children[i]?.querySelector('img');
+    if (thumb?.currentSrc) {
+      image.style.backgroundImage = `url(${JSON.stringify(thumb.currentSrc)})`;
+      if ((!width || !height) && thumb.naturalWidth) {
+        Object.assign(
+          image.style,
+          sizePrint(
+            thumb.naturalWidth,
+            thumb.naturalHeight,
+            PREPARED_PRINT_EDGE
+          )
+        );
+      }
+    }
+  }
+  function select(
+    next: number,
+    detail: number,
+    direction = Math.sign(next - selected.current)
+  ) {
+    if (closing.current) {
+      return;
+    }
+    if (next !== selected.current) {
+      stopPickup();
+    }
+    deck.current?.turn(next, direction, detail > 0 ? 'turn' : 'instant');
   }
   function move(step: number, detail: number) {
-    select((selected.current + step + photos.length) % photos.length, detail);
-  }
-  function readScroll() {
-    const slides = rail.current!;
-    if (scrollingTo.current !== null || !slides.scrollWidth) {
-      return;
-    }
-    const position = slides.scrollLeft / frameWidth(slides);
-    const next = Math.max(0, Math.min(photos.length - 1, Math.round(position)));
-    if (next !== selected.current) {
-      selected.current = next;
-      setIndex(next);
-    }
-  }
-  function finishScroll() {
-    const slides = rail.current!;
-    const width = frameWidth(slides);
-    if (!width) {
-      return;
-    }
-    const nearest = Math.max(
-      0,
-      Math.min(photos.length - 1, Math.round(slides.scrollLeft / width))
+    select(
+      (selected.current + step + photos.length) % photos.length,
+      detail,
+      step
     );
-    if (scrollingTo.current !== null && scrollingTo.current !== nearest) {
-      return;
-    }
-    scrollingTo.current = null;
-    const left = nearest * width;
-    // A compositor step from an interrupted smooth scroll can land a few pixels past the snap point.
-    if (Math.abs(slides.scrollLeft - left) > 1) {
-      slides.scrollTo({ left, behavior: 'instant' });
-    }
-    readScroll();
-  }
-  function takeRail() {
-    scrollingTo.current = null;
   }
 
   return (
     <dialog
       className={styles.viewer}
       ref={dialog}
+      data-lift={input === 'pointer'}
+      data-cover={opener.hasAttribute('data-print') ? undefined : ''}
       aria-label={cities[cityId].name + ' 사진첩'}
       onCancel={event => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       onClick={event => {
         if (event.target === dialog.current) {
-          onClose();
+          dismiss();
         }
       }}
       onKeyDown={event => {
@@ -246,7 +331,8 @@ export function PhotoViewer({ photos, start, cityId, onClose, opener }: Props) {
         }
       }}
     >
-      <div className={styles.desk}>
+      <div className={styles.shade} data-album-shade="" aria-hidden="true" />
+      <div className={styles.desk} data-album-desk="">
         <div className={styles.toolbar}>
           <span>
             <i>Travel Atlas</i>
@@ -256,7 +342,7 @@ export function PhotoViewer({ photos, start, cityId, onClose, opener }: Props) {
             type="button"
             className={styles.close}
             aria-label="사진 닫기"
-            onClick={onClose}
+            onClick={dismiss}
           >
             <X size={19} />
           </button>
@@ -268,34 +354,73 @@ export function PhotoViewer({ photos, start, cityId, onClose, opener }: Props) {
             className={styles.rail}
             data-photo-rail=""
             tabIndex={-1}
-            onScroll={readScroll}
-            onScrollEnd={finishScroll}
-            onPointerDown={takeRail}
-            onWheel={takeRail}
+            onPointerDownCapture={() => {
+              if (!closing.current) {
+                stopPickup();
+              }
+            }}
+            onWheelCapture={() => {
+              if (!closing.current) {
+                stopPickup();
+              }
+            }}
           >
-            {photos.map((item, i) => (
-              <div key={i} className={styles.slide} aria-hidden={i !== index}>
-                {Math.abs(i - index) <= 1 && (
-                  <Image
-                    className={styles.print}
-                    src={item.src}
-                    alt={item.alt}
-                    width={item.width ?? PREPARED_PRINT_EDGE}
-                    height={item.height ?? 640}
-                    sizes="(max-width: 690px) 94vw, (max-width: 1100px) 62vw, 710px"
-                    unoptimized={
-                      Math.max(
-                        item.width ?? Infinity,
-                        item.height ?? Infinity
-                      ) <= PREPARED_PRINT_EDGE
-                    }
-                    draggable={false}
-                    fetchPriority={i === index ? 'high' : 'low'}
-                    loading="eager"
-                  />
-                )}
+            <div
+              className={styles.track}
+              style={{ width: `${photos.length * 100}%` }}
+            >
+              {photos.map((_, i) => (
+                <i
+                  key={i}
+                  aria-hidden="true"
+                  className={styles.snap}
+                  style={{
+                    left: `${(i / photos.length) * 100}%`,
+                    width: `${100 / photos.length}%`,
+                  }}
+                />
+              ))}
+              <div
+                className={styles.pile}
+                style={{ width: `${100 / photos.length}%` }}
+              >
+                {photos.map((item, i) => (
+                  <div
+                    key={i}
+                    className={styles.slide}
+                    data-sheet=""
+                    aria-hidden={i !== index}
+                  >
+                    {(Math.abs(i - index) <= 1 || keep.includes(i)) && (
+                      <Image
+                        className={styles.print}
+                        ref={node => preparePrint(node, i)}
+                        onLoad={event => preparePrint(event.currentTarget, i)}
+                        style={
+                          item.width && item.height
+                            ? sizePrint(item.width, item.height)
+                            : undefined
+                        }
+                        src={item.src}
+                        alt={item.alt}
+                        width={item.width ?? PREPARED_PRINT_EDGE}
+                        height={item.height ?? 640}
+                        sizes="(max-width: 690px) 94vw, (max-width: 1100px) 62vw, 710px"
+                        unoptimized={
+                          Math.max(
+                            item.width ?? Infinity,
+                            item.height ?? Infinity
+                          ) <= PREPARED_PRINT_EDGE
+                        }
+                        draggable={false}
+                        fetchPriority={i === index ? 'high' : 'low'}
+                        loading="eager"
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
           <div className={styles.note}>
             <div className={styles.frame}>

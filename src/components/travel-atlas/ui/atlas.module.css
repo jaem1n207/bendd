@@ -621,6 +621,9 @@ button.boardFace {
   pointer-events: auto;
   cursor: zoom-in;
 }
+.print[data-in-transit] {
+  visibility: hidden;
+}
 .print:nth-child(even) {
   --corner: -1;
   transform-origin: 76% 68%;

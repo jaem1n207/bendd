@@ -75,7 +75,9 @@ export function TravelAtlas() {
   const [photo, setPhoto] = useState<{
     index: number;
     opener: HTMLButtonElement;
+    input: 'pointer' | 'keyboard';
   } | null>(null);
+  const closePhoto = useCallback(() => setPhoto(null), []);
   const sound = useSoundStore(s => s.isSoundEnabled);
   const [mounted, setMounted] = useState(false);
   const city = cities[id],
@@ -253,7 +255,11 @@ export function TravelAtlas() {
             inert
             aria-label={item.title + ' 사진 열기'}
             onClick={event =>
-              setPhoto({ index: i, opener: event.currentTarget })
+              setPhoto({
+                index: i,
+                opener: event.currentTarget,
+                input: event.detail > 0 ? 'pointer' : 'keyboard',
+              })
             }
           >
             <span className={styles.picture}>
@@ -348,7 +354,11 @@ export function TravelAtlas() {
             type="button"
             aria-label={city.name + ' 사진첩 열기'}
             onClick={event =>
-              setPhoto({ index: 0, opener: event.currentTarget })
+              setPhoto({
+                index: 0,
+                opener: event.currentTarget,
+                input: event.detail > 0 ? 'pointer' : 'keyboard',
+              })
             }
           >
             {prints.some(p => p.demo) ? '데모 사진첩' : '여행 사진첩'}
@@ -429,7 +439,8 @@ export function TravelAtlas() {
           photos={prints}
           start={photo.index}
           opener={photo.opener}
-          onClose={() => setPhoto(null)}
+          input={photo.input}
+          onClose={closePhoto}
         />
       )}
     </main>
