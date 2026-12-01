@@ -51,6 +51,9 @@ export interface Photo {
   title: string;
   alt: string;
   src: string;
+  width?: number;
+  height?: number;
+  note?: string;
   author: string;
   demo: boolean;
   source?: string;

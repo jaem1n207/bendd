@@ -470,6 +470,84 @@ test('첫 비행 건너뛰기, 사진 탐색과 같은 탭 재방문', async ({ 
   await expect(main).toHaveAttribute('data-mode', 'arrived');
 });
 
+test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도 같은 사진을 가리킨다', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await expect(page.getByRole('main')).toHaveAttribute('data-booted', 'true');
+  await page
+    .getByRole('button', { name: 'London', exact: true })
+    .press('Shift+Enter');
+  const opener = page.getByRole('button', {
+    name: 'Elizabeth Tower 사진 열기',
+  });
+  await opener.click();
+  const album = page.getByRole('dialog', { name: 'London 사진첩' });
+  const rail = album.locator('[data-photo-rail]');
+  const film = album.getByRole('navigation', { name: '앨범 사진 탐색' });
+  await expect(
+    album.getByRole('img', { name: 'Heathrow 활주로 배치 · EGLL' })
+  ).toBeVisible();
+  await expect(album.getByRole('heading')).toHaveText('Elizabeth Tower');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => rail.evaluate(el => el.scrollLeft / el.clientWidth))
+    .toBeCloseTo(2);
+  await rail.evaluate(el => {
+    el.scrollTo({ left: el.clientWidth, behavior: 'instant' });
+  });
+  const second = film.getByRole('button', {
+    name: '02 St Paul’s 사진으로 이동',
+  });
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
+  await expect(album.getByRole('link', { name: 'Mark Fosh' })).toBeVisible();
+  await second.press('End');
+  await expect(
+    film.getByRole('button', { name: '04 London Eye 사진으로 이동' })
+  ).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
+  await rail.evaluate(async el => {
+    const film = el.closest('dialog')!.querySelectorAll('nav [aria-pressed]');
+    const pick = (i: number) =>
+      film[i].dispatchEvent(
+        new MouseEvent('click', { bubbles: true, detail: 1 })
+      );
+    const moving = new Promise<void>(done =>
+      el.addEventListener('scroll', () => done(), { once: true })
+    );
+    pick(1);
+    await moving;
+    pick(2);
+  });
+  await expect(album.getByRole('heading')).toHaveText('Elizabeth Tower');
+  await expect
+    .poll(() =>
+      rail.evaluate(async el => {
+        const offset = () =>
+          Math.abs(el.scrollLeft - (2 * el.scrollWidth) / el.childElementCount);
+        const start = offset();
+        await new Promise<void>(done =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        );
+        return Math.max(start, offset());
+      })
+    )
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect
+    .poll(() => album.evaluate(el => el.scrollHeight - el.clientHeight))
+    .toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  const cover = page.getByRole('button', { name: 'London 사진첩 열기' });
+  await cover.press('Enter');
+  await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
+  await album.getByRole('button', { name: '사진 닫기' }).click();
+  await expect(cover).toBeFocused();
+});
+
 test('일본 메뉴 키보드 탐색과 재생 중 모션 감소', async ({ page }) => {
   await page.goto(url);
   const japan = page.getByRole('button', { name: 'Japan' });

@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  ArrowUpRight,
   ChevronDown,
   ChevronRight,
   Globe2,
@@ -147,7 +148,12 @@ export function TravelAtlas() {
       ? 'Night flight'
       : 'In flight';
   return (
-    <main ref={root} className={styles.atlas} aria-labelledby="atlas-title">
+    <main
+      ref={root}
+      className={styles.atlas}
+      data-port={id}
+      aria-labelledby="atlas-title"
+    >
       <div className={styles.sky} aria-hidden="true" />
       <div
         className={styles.still}
@@ -259,7 +265,13 @@ export function TravelAtlas() {
                 draggable={false}
               />
             </span>
-            <span className={styles.caption}>{item.title}</span>
+            <span className={styles.caption}>
+              <span className={styles.claim} aria-hidden="true">
+                {city.code}
+                <small>{String(i + 1).padStart(2, '0')}</small>
+              </span>
+              <span>{item.title}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -330,10 +342,25 @@ export function TravelAtlas() {
             Enter 비행 · Shift + Enter 바로 도착
           </span>
         </nav>
-        <div className={styles.printCount}>
-          {prints.some(p => p.demo) ? 'Demo photos' : 'Travel photos'}{' '}
-          <span>× {String(prints.length).padStart(2, '0')}</span>
-        </div>
+        {arrived && prints.length > 0 ? (
+          <button
+            className={styles.albumButton}
+            type="button"
+            aria-label={city.name + ' 사진첩 열기'}
+            onClick={event =>
+              setPhoto({ index: 0, opener: event.currentTarget })
+            }
+          >
+            {prints.some(p => p.demo) ? '데모 사진첩' : '여행 사진첩'}
+            <span>{String(prints.length).padStart(2, '0')}</span>
+            <ArrowUpRight size={15} />
+          </button>
+        ) : (
+          <div className={styles.printCount}>
+            {prints.some(p => p.demo) ? 'Demo photos' : 'Travel photos'}{' '}
+            <span>× {String(prints.length).padStart(2, '0')}</span>
+          </div>
+        )}
       </section>
       <aside className={styles.credit} aria-label="지도 출처">
         <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
@@ -398,7 +425,7 @@ export function TravelAtlas() {
       </noscript>
       {photo !== null && (
         <PhotoViewer
-          city={city.name}
+          cityId={id}
           photos={prints}
           start={photo.index}
           opener={photo.opener}

@@ -122,7 +122,19 @@
 - 출발 허브는 바르셀로나에서 약 244km 떨어진 카스테욘데라플라나의 실제 교차점이다. 원본 타일에서 정점을 공유하는 도로를 연결하고, 18개 방향에서 허브까지의 최단 경로를 합쳐 빛이 갈라지는 그래프를 만든다. 바르셀로나의 핀은 그란 비아와 파세이그 데 그라시아 일대 교차점(동경 2.1685553°, 북위 41.3896321°)이다. 공항 코드는 앨범의 도시를 식별한다.
 - OSM의 도로·수역·해안, OpenFreeMap/OpenMapTiles의 광역 해안과 NASA의 야간 지구 영상을 로컬에서 합성한다. 지도에는 저작자를 표시하고 배포하는 가공 데이터에 ODbL 조건과 재생성 방법을 제공한다. [지도 자료와 재생성 명령](../../public/travel-atlas/maps/SOURCES.md) · [OSMF 표시 지침](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) · [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)
 - 측면 통과, 선회, 최종 접근은 동일한 쌍발 여객기의 메시와 재질을 사용한다. 기체 렌더러는 작은 투명 캔버스에 깊이를 기록하고, 도로와 같은 투영에서 얻은 항적 끝에 합성한다. 안내판의 네 국기는 Commons 원본의 문양과 종횡비를 보존해 축소했다. [스페인](https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg) · [영국](https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Kingdom_%281-2%29.svg) · [싱가포르](https://commons.wikimedia.org/wiki/File:Flag_of_Singapore.svg) · [일본](https://commons.wikimedia.org/wiki/File:Flag_of_Japan.svg)
-- 도시별 사진은 데모로 표시한다. [사진 폴더](../../public/travel-atlas/photos/)에 실제 사진을 넣고 [albums.json](../../src/components/travel-atlas/model/albums.json)의 `src`, `title`, `alt`, `author`를 바꾼다. 본인 사진은 `demo`를 `false`로 설정한다. 공개 사진은 원본·라이선스 링크를 유지한다. 지도에는 앞 네 장이 놓이고 뷰어에서는 전체 앨범을 볼 수 있다.
+- 지도에는 앨범의 앞 네 장이 인화지로 놓인다. 사진을 교체할 때 `src`, `title`, `alt`, `author`와 원본 `width`, `height`를 갱신한다. 장면 메모는 선택 항목인 `note`에 쓴다. 개인 사진은 `demo`를 `false`로 설정한다. 공개 사진에는 작가·원본·라이선스를 표시한다. [사진 폴더](../../public/travel-atlas/photos/) · [도시별 앨범](../../src/components/travel-atlas/model/albums.json)
+
+### 도착 수하물표와 사진첩
+
+인화지 아래의 작은 청구표에 공항 코드와 사진 번호가 찍힌다. 인화지를 열면 골랐던 사진이, 도착 화면의 사진첩 버튼을 누르면 첫 장이 펼쳐진다. 데스크톱은 인화지 옆에 수하물표를 붙이고 세로 화면은 표를 위에 놓는다. 사진의 가로세로 비율은 종이 여백 안에서 지킨다. 표의 잉크는 바르셀로나의 적갈색, 런던의 청색, 싱가포르의 녹색, 도쿄의 자주색, 오사카의 황갈색이다.
+
+각 표의 원형 도장에는 도착 공항의 ICAO 코드와 실제 활주로 배치를 찍었다. OurAirports가 퍼블릭 도메인으로 공개한 `runways.csv`에서 다섯 공항의 개방 활주로 양 끝점을 골랐다. 경도 차에 평균 위도의 코사인을 곱하고 북쪽이 위인 정사각형에 같은 배율로 맞췄다. 브라우저는 도시별로 2~4개의 선만 그린다. [원본 데이터](https://github.com/davidmegginson/ourairports-data) · [열 정의](https://ourairports.com/help/data-dictionary.html) · [도장 좌표](../../src/components/travel-atlas/model/airport-stamps.ts)
+
+포인터로 열면 종이가 선택한 카드 쪽에서 12px 움직이며 235ms에 자리를 잡는다. 80ms 뒤 도장이 한 번 눌려 사진을 고른 곳에서 도착지로 시선이 이어진다. 사진을 넘길 때는 도장과 수하물표가 제자리에 머문다. 손가락과 트랙패드의 가로 이동은 브라우저의 스크롤 스냅을 사용한다. 필름에서 먼 사진을 고르거나 방향키를 누르면 바로 해당 장을 연다. 모션 감소는 종이·도장 등장과 자동 스크롤을 생략한다. 사진첩은 소리를 재생하지 않는다.
+
+`←`·`→`는 이전·다음 사진, 필름 위 `Home`·`End`는 첫 장·마지막 장이다. 화면을 돌려도 같은 사진이 남고, 닫으면 처음 연 인화지나 사진첩 버튼으로 포커스가 돌아간다. 큰 인화지는 현재 장과 이웃한 장만 준비한다. 긴 변이 960px 이하인 준비된 이미지는 파일을 그대로 쓰고, 더 큰 사진이나 크기가 기입되지 않은 사진은 Next Image가 화면 폭에 맞춰 전달한다.
+
+일반 방문 경로에서 1280×800 데스크톱과 390×844 모바일 에뮬레이션으로 20장씩 열었다. 사진 원본 비율과 각 장의 작가·라이선스를 확인했고, 세로 사진을 넘길 때도 필름 위치가 고정됐다. 320×568과 844×390에서 런던 앨범은 가로·세로 넘침 없이 44px 버튼을 유지했다. 연속 선택 뒤 4px 남던 스크롤 오차는 같은 입력에서 0px였다. 가로 휠, 방향키와 끝에서의 순환, 닫은 뒤 포커스 복귀, 이동 도중 모션 감소 전환도 확인했다. [다섯 도시의 사진첩](travel-atlas/photo-journals.webp) · [바르셀로나에서 사진을 고르는 장면](travel-atlas/photo-journal.mp4) · [사진별 저작자와 라이선스](../../src/components/travel-atlas/model/albums.json)
 
 ## 로컬 검수
 
