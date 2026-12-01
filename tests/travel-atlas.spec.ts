@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const baseURL =
   process.env.PLAYWRIGHT_BASE_URL ??
@@ -625,7 +625,9 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
     )
     .toBe(0);
   const returning = await viewer.evaluate(async el => {
-    el.querySelector<HTMLButtonElement>('[aria-label="사진 닫기"]')!.click();
+    el.querySelector('[aria-label="사진 닫기"]')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, detail: 1 })
+    );
     await new Promise(requestAnimationFrame);
     return document
       .querySelector('[data-print][data-in-transit]')
@@ -797,4 +799,120 @@ test('새 도시의 지도 텍스처는 프레임마다 한 장씩 업로드한�
   await expect(main).toHaveAttribute('data-map', 'ready');
   await expect(terrain).toHaveAttribute('data-uploads', '3');
   await expect(terrain).toHaveAttribute('data-burst', '1');
+});
+
+async function printPointer(page: Page, engine: string) {
+  if (engine === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    return {
+      down: (x: number, y: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y }],
+        }),
+      up: () =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        }),
+    };
+  }
+  return {
+    async down(x: number, y: number) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    },
+    up: () => page.mouse.up(),
+  };
+}
+
+test('가로로 넘기는 인화지를 다시 짚으면 손 아래에 멈춘다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const rail = page.locator('[data-photo-rail]');
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const point = await rail.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 3, y: r.top + r.height / 2 };
+  });
+  // Start a film turn on the same frame as the probe, before delivering a real finger contact.
+  await page.evaluate(() => {
+    document
+      .querySelectorAll('dialog nav [aria-pressed]')[1]
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  });
+  await pointer.down(point.x, point.y);
+  const drift = await rail.evaluate(async el => {
+    const paper = el.querySelector('[data-sheet] img')!;
+    await new Promise(requestAnimationFrame);
+    const left = paper.getBoundingClientRect().left;
+    await new Promise(done => setTimeout(done, 135));
+    return Math.abs(paper.getBoundingClientRect().left - left);
+  });
+  await pointer.up();
+  expect(drift).toBeLessThan(1);
+});
+
+test('좁은 앨범의 설명이 바뀌어도 사진이 고정되고 Escape는 즉시 닫는다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const opener = page.locator('[data-print]').first();
+  await opener.click();
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const rail = page.locator('[data-photo-rail]');
+  const top = () => rail.evaluate(el => el.getBoundingClientRect().top);
+  const before = await top();
+  await page.keyboard.press('ArrowRight');
+  expect.soft(Math.abs((await top()) - before)).toBeLessThan(1);
+  await page.keyboard.press('Escape');
+  expect(await rail.count()).toBe(0);
+  await expect(opener).toBeFocused();
+});
+
+test('확대 중 인화지를 짚어도 같은 크롭과 테두리에서 이어진다', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const before = await page.evaluate(async () => {
+    document
+      .querySelectorAll('[data-print]')[1]
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await new Promise(requestAnimationFrame);
+    const album = document.querySelector('dialog')!;
+    for (const animation of album.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime =
+        Number(animation.effect!.getTiming().duration) * 0.45;
+    }
+    const paper = album
+      .querySelector('[data-moving-paper]')!
+      .getBoundingClientRect();
+    const rail = album
+      .querySelector('[data-photo-rail]')!
+      .getBoundingClientRect();
+    return {
+      height: paper.height,
+      x: rail.x + rail.width / 2,
+      y: rail.y + rail.height / 2,
+    };
+  });
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.down();
+  const paper = page.locator('[data-moving-paper]');
+  expect(await paper.count()).toBe(1);
+  await page.mouse.move(before.x - 30, before.y, { steps: 3 });
+  expect(await paper.count()).toBe(1);
+  expect((await paper.boundingBox())!.height).toBeLessThan(before.height * 1.1);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
 });

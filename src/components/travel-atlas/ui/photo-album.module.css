@@ -33,6 +33,12 @@
   background: hsl(var(--space) / 0.82);
   pointer-events: none;
 }
+.carrier {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
 .transfer {
   position: fixed;
   top: 0;
@@ -229,6 +235,9 @@
   flex-direction: column;
   padding-bottom: 23px;
 }
+.note[inert] {
+  visibility: hidden;
+}
 .frame {
   display: flex;
   align-items: baseline;
@@ -247,7 +256,7 @@
   color: hsl(var(--muted-type));
   font-weight: 400;
 }
-.note h2 {
+.noteTitle {
   margin: 13px 0 0;
   font:
     500 clamp(29px, 3.3vw, 44px) / 1.01 Georgia,
@@ -288,6 +297,7 @@
   overflow-y: hidden;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
+  touch-action: pan-y pinch-zoom;
   overscroll-behavior-x: contain;
 }
 .rail::-webkit-scrollbar,
@@ -312,8 +322,7 @@
   overflow: hidden;
   isolation: isolate;
 }
-.rail[data-dragging] {
-  scroll-snap-type: none;
+.rail:active {
   cursor: grabbing;
 }
 .slide {
@@ -595,7 +604,7 @@
   .frame span {
     font-size: 9px;
   }
-  .note h2 {
+  .noteTitle {
     margin-top: 5px;
     font-size: clamp(27px, 7.6vw, 33px);
   }
@@ -624,7 +633,7 @@
       max(8px, env(safe-area-inset-bottom));
   }
   .rail {
-    height: clamp(150px, 33svh, 208px);
+    height: clamp(148px, 32.5svh, 208px);
   }
 }
 @media (min-width: 691px) and (max-height: 560px) {
@@ -674,7 +683,7 @@
   .note {
     padding-bottom: 10px;
   }
-  .note h2 {
+  .noteTitle {
     font-size: 25px;
     margin-top: 6px;
   }

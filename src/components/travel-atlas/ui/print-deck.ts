@@ -1,8 +1,18 @@
+import {
+  releasePath,
+  releaseSpeed,
+  type Sample,
+  VELOCITY_WINDOW,
+} from '@/components/travel-atlas/ui/print-release';
+
 const TURN_MS = 310;
 const TURN_EASE = 'cubic-bezier(.24,.72,.28,1)';
 const REST = { transform: 'none', opacity: 1 };
 type Pose = { transform: string; opacity: number };
-type Input = 'turn' | 'instant';
+type Input = 'turn' | 'instant' | 'scrub';
+const DRAG_SLOP = 5;
+const clamp = (p: number) => Math.max(0, Math.min(1, p));
+type Pair = { from: number; to: number; direction: number; progress: number };
 
 // The outgoing print follows the hand. The next one is already on the table underneath it.
 function paperPoses(p: number): [Pose, Pose] {
@@ -23,7 +33,8 @@ function paperPoses(p: number): [Pose, Pose] {
 export function createPrintDeck(
   rail: HTMLElement,
   start: number,
-  change: (index: number, keep: number[]) => void
+  change: (index: number, keep: number[]) => void,
+  onPan: () => void
 ) {
   const sheets = Array.from(rail.querySelectorAll<HTMLElement>('[data-sheet]'));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,15 +44,19 @@ export function createPrintDeck(
   let index = start;
   let heldForReturn = false;
   let width = rail.scrollWidth / sheets.length;
-  let drag: {
-    id: number;
-    x: number;
-    origin: number;
-    slot: number;
-    lastX: number;
-    lastTime: number;
-    speed: number;
-  } | null = null;
+  let pair: Pair | undefined;
+  let releaseFrame = 0;
+  let drag:
+    | {
+        id: number;
+        x: number;
+        y: number;
+        slot: number;
+        origin: number;
+        samples: Sample[];
+        panning: boolean;
+      }
+    | undefined;
   const bounded = (i: number) => Math.max(0, Math.min(sheets.length - 1, i));
   const position = () => rail.scrollLeft / width;
 
@@ -74,6 +89,9 @@ export function createPrintDeck(
       effect.onfinish = null;
       effect.cancel();
     }
+    cancelAnimationFrame(releaseFrame);
+    releaseFrame = 0;
+    pair = undefined;
     effects = [];
     corrections = [];
   }
@@ -84,18 +102,27 @@ export function createPrintDeck(
     rail.scrollTo({ left: index * width, behavior: 'instant' });
     change(index, []);
   }
+  function clearDrag() {
+    const held = drag;
+    drag = undefined;
+    if (held && rail.hasPointerCapture(held.id)) {
+      rail.releasePointerCapture(held.id);
+    }
+  }
   function align() {
+    clearDrag();
     width = rail.scrollWidth / sheets.length;
     park();
   }
-  function turn(
-    next: number,
-    direction: number,
-    input: Input,
-    duration = TURN_MS
-  ) {
+  function turn(next: number, direction: number, input: Input) {
+    if (input !== 'scrub') {
+      clearDrag();
+    }
     if (next === index && Math.abs(position() - index) * width < 1) {
-      if (input === 'instant' && effects.length) {
+      if (
+        effects.length &&
+        (input === 'instant' || effects[0].playState === 'paused')
+      ) {
         park();
       }
       return;
@@ -108,16 +135,25 @@ export function createPrintDeck(
       index !== next
         ? index
         : Array.from(before.keys()).find(i => i !== next) ?? index;
-    index = next;
-    if (input === 'instant' || reduced.matches || from === next) {
+    if (input !== 'scrub') {
+      index = next;
+    }
+    if (
+      input === 'instant' ||
+      (reduced.matches && input !== 'scrub') ||
+      from === next
+    ) {
       park();
       return;
     }
-    change(next, Array.from(before.keys()));
-    rail.scrollTo({ left: next * width, behavior: 'instant' });
+    change(index, [...before.keys(), from, next]);
+    if (input !== 'scrub') {
+      rail.scrollTo({ left: next * width, behavior: 'instant' });
+    }
+    pair = { from, to: next, direction, progress: 0 };
     const forward = direction > 0;
-    const pair = forward ? [from, next] : [next, from];
-    for (const [layer, i] of pair.entries()) {
+    const layers = forward ? [from, next] : [next, from];
+    for (const [layer, i] of layers.entries()) {
       const frames = [0, 0.3, 0.68, 1].map(
         p => paperPoses(forward ? p : 1 - p)[layer]
       );
@@ -134,14 +170,14 @@ export function createPrintDeck(
           ];
       effects.push(
         sheets[i].animate(keyframes, {
-          duration,
-          easing: TURN_EASE,
+          duration: TURN_MS,
+          easing: input === 'scrub' ? 'linear' : TURN_EASE,
           fill: 'both',
         })
       );
     }
     for (const [i, pose] of before) {
-      if (pair.includes(i)) {
+      if (layers.includes(i)) {
         continue;
       }
       paint(i, { ...pose, opacity: 0 }, 3);
@@ -152,10 +188,16 @@ export function createPrintDeck(
         })
       );
     }
-    effects[0].onfinish = park;
+    if (input === 'scrub') {
+      scrub(0);
+    } else {
+      effects[0].onfinish = park;
+    }
   }
   function hold() {
     heldForReturn = true;
+    clearDrag();
+    cancelAnimationFrame(releaseFrame);
     const viewport = rail.getBoundingClientRect();
     let best = index,
       largest = 0;
@@ -200,7 +242,7 @@ export function createPrintDeck(
     return best;
   }
   function read() {
-    if (heldForReturn) {
+    if (heldForReturn || drag || releaseFrame) {
       return;
     }
     // A browser can re-snap at the new viewport width before ResizeObserver runs.
@@ -232,7 +274,7 @@ export function createPrintDeck(
     keepOnly([low, high]);
     paint(low, top, 2);
     paint(high, under, 1);
-    // Preserve the displayed pose when a finger catches an unfinished film selection.
+    // Preserve the displayed pose when a wheel scroll interrupts a film selection.
     if (caught) {
       for (const i of visible) {
         const old = caught.get(i);
@@ -263,66 +305,141 @@ export function createPrintDeck(
       park();
     }
   }
-  function down(e: PointerEvent) {
-    if (
-      heldForReturn ||
-      e.pointerType === 'touch' ||
-      e.button !== 0 ||
-      !e.isPrimary
-    ) {
+  // Use the same two sheets and time axis for film picks, direct manipulation and release.
+  function scrub(progress: number) {
+    if (!pair) {
       return;
     }
+    pair.progress = clamp(progress);
+    const next = pair.progress < 0.5 ? pair.from : pair.to;
+    const time = reduced.matches ? Number(next === pair.to) : pair.progress;
+    for (const effect of effects.slice(0, 2)) {
+      effect.currentTime = time * TURN_MS;
+      effect.pause();
+    }
+    if (reduced.matches) {
+      sheets[pair.from].style.visibility =
+        next === pair.from ? 'visible' : 'hidden';
+      sheets[pair.to].style.visibility =
+        next === pair.to ? 'visible' : 'hidden';
+    }
+    if (index !== next) {
+      index = next;
+      change(index, [pair.from, pair.to]);
+    }
+  }
+  function catchTurn() {
+    if (!pair) {
+      return 0;
+    }
+    cancelAnimationFrame(releaseFrame);
+    releaseFrame = 0;
+    const progress =
+      effects[0].effect?.getComputedTiming().progress ?? pair.progress;
+    for (const effect of [...effects, ...corrections]) {
+      effect.onfinish = null;
+      effect.pause();
+    }
+    effects
+      .slice(0, 2)
+      .forEach(effect => effect.effect?.updateTiming({ easing: 'linear' }));
+    scrub(progress);
+    return progress;
+  }
+  function down(e: PointerEvent) {
+    if (heldForReturn || drag || e.button !== 0 || !e.isPrimary) {
+      return;
+    }
+    const origin = catchTurn();
     drag = {
       id: e.pointerId,
       x: e.clientX,
-      origin: rail.scrollLeft,
+      y: e.clientY,
       slot: index,
-      lastX: e.clientX,
-      lastTime: e.timeStamp,
-      speed: 0,
+      origin,
+      samples: [{ x: e.clientX, time: e.timeStamp }],
+      panning: false,
     };
-    rail.dataset.dragging = '';
     rail.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) {
       return;
     }
-    const dt = e.timeStamp - drag.lastTime;
-    if (dt > 0) {
-      drag.speed = (e.clientX - drag.lastX) / dt;
+    const dx = drag.x - e.clientX;
+    const samples = drag.samples;
+    samples.push({ x: e.clientX, time: e.timeStamp });
+    while (
+      samples.length > 2 &&
+      e.timeStamp - samples[0].time > VELOCITY_WINDOW
+    ) {
+      samples.shift();
     }
-    drag.lastX = e.clientX;
-    drag.lastTime = e.timeStamp;
-    rail.scrollLeft = Math.min(
-      (drag.slot + 1) * width,
-      Math.max((drag.slot - 1) * width, drag.origin + drag.x - e.clientX)
-    );
-    read();
+    if (!drag.panning) {
+      if (
+        Math.abs(dx) <= DRAG_SLOP ||
+        Math.abs(dx) < Math.abs(e.clientY - drag.y)
+      ) {
+        return;
+      }
+      drag.panning = true;
+      onPan();
+    }
+    if (pair && drag.origin === 0 && dx * pair.direction < 0) {
+      index = drag.slot;
+      park();
+    }
+    if (!pair) {
+      const sign = Math.sign(dx);
+      const next = bounded(drag.slot + sign);
+      if (next === drag.slot) {
+        return;
+      }
+      turn(next, sign, 'scrub');
+    }
+    if (pair) {
+      scrub(drag.origin + (dx * pair.direction) / width);
+    }
   }
   function up(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId) {
       return;
     }
     const held = drag;
-    drag = null;
-    const dx = held.x - e.clientX,
-      direction = Math.sign(dx);
-    const flick =
-      Math.abs(dx) > 12 &&
-      e.timeStamp - held.lastTime < 90 &&
-      Math.abs(held.speed) > 0.45;
-    const commit =
-      e.type === 'pointerup' && (Math.abs(dx) > width * 0.25 || flick);
-    const next = bounded(held.slot + (commit ? direction : 0));
-    const order = commit ? direction : -direction;
-    const remaining = Math.min(1, Math.abs(next - position()));
-    const releaseMs = Math.round(110 + remaining * 155 - (flick ? 24 : 0));
-    turn(next, order, 'turn', releaseMs);
-    delete rail.dataset.dragging;
-    if (rail.hasPointerCapture(e.pointerId)) {
-      rail.releasePointerCapture(e.pointerId);
+    clearDrag();
+    const path = pair;
+    if (!path) {
+      return;
     }
+    const v =
+      e.type === 'pointerup'
+        ? (releaseSpeed(held.samples, e.timeStamp) * path.direction) / width
+        : 0;
+    const projected = path.progress + v * 160;
+    const end =
+      projected >= 0.5 || (held.origin === 0 && path.progress > 0.25 && v >= 0)
+        ? 1
+        : 0;
+    const land = () => {
+      index = end ? path.to : path.from;
+      park();
+    };
+    if (reduced.matches || Math.abs(end - path.progress) * width < 1) {
+      land();
+      return;
+    }
+    const flight = releasePath(path.progress, end, v, width);
+    const start = performance.now();
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, now - start);
+      if (elapsed >= flight.duration) {
+        land();
+        return;
+      }
+      scrub(flight.at(elapsed));
+      releaseFrame = requestAnimationFrame(tick);
+    };
+    releaseFrame = requestAnimationFrame(tick);
   }
   rail.addEventListener('scroll', read, { passive: true });
   rail.addEventListener('scrollend', finish);
@@ -337,6 +454,7 @@ export function createPrintDeck(
     align,
     hold,
     destroy() {
+      clearDrag();
       stop();
       rail.removeEventListener('scroll', read);
       rail.removeEventListener('scrollend', finish);

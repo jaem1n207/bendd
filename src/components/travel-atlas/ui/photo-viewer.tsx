@@ -123,7 +123,6 @@ export function PhotoViewer({
     keep: [],
   });
   const { index, keep } = view;
-  const photo = photos[index];
 
   function stopPickup() {
     pickup.current?.cancel();
@@ -151,18 +150,23 @@ export function PhotoViewer({
     },
     [opener, onClose]
   );
-  function dismiss() {
-    if (closing.current || input === 'keyboard' || matchMedia(REDUCE).matches) {
+  function dismiss(method: 'pointer' | 'keyboard') {
+    if (method === 'keyboard' || matchMedia(REDUCE).matches) {
       stopPickup();
       onClose();
       return;
     }
+    if (closing.current) {
+      return;
+    }
     closing.current = true;
-    if (pickup.current) {
+    const frame = deck.current?.hold();
+    if (pickup.current && frame === start) {
       pickup.current.close();
       return;
     }
-    travel('map', deck.current?.hold());
+    stopPickup();
+    travel('map', frame);
     if (!pickup.current) {
       onClose();
     }
@@ -172,14 +176,19 @@ export function PhotoViewer({
       slides = rail.current!;
     const reduced = matchMedia(REDUCE);
     el.showModal();
-    deck.current = createPrintDeck(slides, start, (next, held) => {
-      selected.current = next;
-      setView(prev =>
-        prev.index === next && !prev.keep.length && !held.length
-          ? prev
-          : { index: next, keep: held }
-      );
-    });
+    deck.current = createPrintDeck(
+      slides,
+      start,
+      (next, held) => {
+        selected.current = next;
+        setView(prev =>
+          prev.index === next && !prev.keep.length && !held.length
+            ? prev
+            : { index: next, keep: held }
+        );
+      },
+      () => pickup.current?.follow()
+    );
     if (input === 'pointer' && !reduced.matches) {
       travel('album');
     }
@@ -307,11 +316,11 @@ export function PhotoViewer({
       aria-label={cities[cityId].name + ' 사진첩'}
       onCancel={event => {
         event.preventDefault();
-        dismiss();
+        dismiss('keyboard');
       }}
       onClick={event => {
         if (event.target === dialog.current) {
-          dismiss();
+          dismiss(event.detail ? 'pointer' : 'keyboard');
         }
       }}
       onKeyDown={event => {
@@ -342,7 +351,7 @@ export function PhotoViewer({
             type="button"
             className={styles.close}
             aria-label="사진 닫기"
-            onClick={dismiss}
+            onClick={e => dismiss(e.detail ? 'pointer' : 'keyboard')}
           >
             <X size={19} />
           </button>
@@ -354,14 +363,9 @@ export function PhotoViewer({
             className={styles.rail}
             data-photo-rail=""
             tabIndex={-1}
-            onPointerDownCapture={() => {
-              if (!closing.current) {
-                stopPickup();
-              }
-            }}
-            onWheelCapture={() => {
-              if (!closing.current) {
-                stopPickup();
+            onWheelCapture={e => {
+              if (!closing.current && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                pickup.current?.follow();
               }
             }}
           >
@@ -422,15 +426,26 @@ export function PhotoViewer({
               </div>
             </div>
           </div>
-          <div className={styles.note}>
-            <div className={styles.frame}>
-              <span>Frame</span> {frameNumber(index)}{' '}
-              <span>/ {String(photos.length).padStart(2, '0')}</span>
-            </div>
-            <h2>{photo.title}</h2>
-            {photo.note && <p className={styles.hand}>{photo.note}</p>}
-            <PhotoCredit photo={photo} />
-          </div>
+          {photos.map((item, i) => {
+            const active = i === index;
+            const Title = active ? 'h2' : 'div';
+            return (
+              <div
+                key={i}
+                className={styles.note}
+                inert={!active}
+                aria-hidden={!active}
+              >
+                <div className={styles.frame}>
+                  <span>Frame</span> {frameNumber(i)}{' '}
+                  <span>/ {String(photos.length).padStart(2, '0')}</span>
+                </div>
+                <Title className={styles.noteTitle}>{item.title}</Title>
+                {item.note && <p className={styles.hand}>{item.note}</p>}
+                <PhotoCredit photo={item} />
+              </div>
+            );
+          })}
           <nav className={styles.transport} aria-label="앨범 사진 탐색">
             <button
               type="button"
@@ -474,7 +489,7 @@ export function PhotoViewer({
             </button>
           </nav>
           <span className="sr-only" aria-live="polite" aria-atomic="true">
-            {index + 1} / {photos.length} · {photo.title}
+            {index + 1} / {photos.length} · {photos[index].title}
           </span>
         </article>
       </div>

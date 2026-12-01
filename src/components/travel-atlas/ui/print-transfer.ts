@@ -203,7 +203,49 @@ export function transferPrint(
       { opacity: 1 },
     ]);
   }
+  // During a horizontal pan the map print keeps opening inside the moving sheet's coordinates.
+  let carrier: HTMLDivElement | undefined;
+  let followFrame = 0;
+  function follow() {
+    if (carrier || !sheet) {
+      return;
+    }
+    const layer = document.createElement('div');
+    layer.className = styles.carrier;
+    const viewport = sheet.offsetParent?.getBoundingClientRect();
+    const [ox, oy] = getComputedStyle(sheet)
+      .transformOrigin.split(' ')
+      .map(parseFloat);
+    layer.style.transformOrigin = `${(viewport?.left ?? 0) + ox}px ${(viewport?.top ?? 0) + oy}px`;
+    dialog.append(layer);
+    layer.append(plane);
+    carrier = layer;
+    const track = () => {
+      const pose = getComputedStyle(sheet);
+      layer.style.transform = pose.transform;
+      layer.style.opacity = pose.opacity;
+      followFrame = requestAnimationFrame(track);
+    };
+    track();
+  }
   function close() {
+    cancelAnimationFrame(followFrame);
+    if (carrier) {
+      carrier.animate(
+        [
+          {
+            transform: carrier.style.transform,
+            opacity: carrier.style.opacity,
+          },
+          { transform: 'none', opacity: 1 },
+        ],
+        {
+          duration: Number(clock.currentTime) / RETURN_SPEED,
+          easing: PATH_EASING,
+          fill: 'both',
+        }
+      );
+    }
     if (Number(clock.currentTime) <= 1) {
       finishAt('map');
       return;
@@ -221,14 +263,20 @@ export function transferPrint(
     hero.removeEventListener('error', sharpen);
     delete card.dataset.inTransit;
     delete hero.dataset.inTransit;
+    cancelAnimationFrame(followFrame);
     plane.remove();
+    carrier?.remove();
   }
   function finishAt(side: AlbumSide) {
     cancel();
     onFinish(side);
   }
   clock.onfinish = () => {
-    if (clock.playbackRate > 0 && !hero.complete) {
+    if (
+      clock.playbackRate > 0 &&
+      !hero.complete &&
+      !hero.style.backgroundImage
+    ) {
       waitingForPrint = true;
       return;
     }
@@ -240,5 +288,5 @@ export function transferPrint(
     });
     close();
   }
-  return { close, cancel };
+  return { close, cancel, follow };
 }
