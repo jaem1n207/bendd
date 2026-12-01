@@ -281,6 +281,8 @@ export function createJourney(
         'translate(-50%,' + (1 - easeOut(clamp(f.board * 3))) * 8 + 'px)';
       glyphs.forEach((glyph, i) => {
         if (i >= name.length) {
+          glyph.textContent = '';
+          flaps[i].hidden = true;
           return;
         }
         const phase = clamp((f.board * 1.55 - i * 0.055) / 0.82);
@@ -850,6 +852,16 @@ export function createJourney(
   return {
     select,
     skip: landNow,
+    strikeFlap() {
+      if (
+        sound &&
+        mode === FlightMode.Arrived &&
+        !document.hidden &&
+        !reduced.matches
+      ) {
+        audio.click();
+      }
+    },
     sound(preference: SoundPreference) {
       sound = preference === SoundPreference.Enabled;
       if (!sound) {

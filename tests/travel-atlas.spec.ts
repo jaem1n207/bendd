@@ -319,10 +319,18 @@ test('착지 안내음을 재생하고 사진 네 장은 조용히 나타난다'
   await page.addInitScript(() => {
     const bufferStart = AudioBufferSourceNode.prototype.start;
     const oscillatorStart = OscillatorNode.prototype.start;
-    const counts = { paper: 0, tones: 0 };
+    const counts = { paper: 0, flaps: 0, tones: 0 };
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (!this.loop) {
-        document.documentElement.dataset.paper = String(++counts.paper);
+        const t = Number(
+          document.querySelector<HTMLElement>('main[data-mode]')?.dataset
+            .elapsed
+        );
+        if (t >= 8.4 && t < 9.2) {
+          document.documentElement.dataset.flaps = String(++counts.flaps);
+        } else {
+          document.documentElement.dataset.paper = String(++counts.paper);
+        }
       }
       return bufferStart.apply(this, args);
     };
@@ -347,44 +355,57 @@ test('착지 안내음을 재생하고 사진 네 장은 조용히 나타난다'
     timeout: 11000,
   });
   await expect(page.locator('html')).toHaveAttribute('data-tones', '2');
+  await expect(page.locator('html')).toHaveAttribute('data-flaps', /^[1-9]/);
   expect(await page.locator('html').getAttribute('data-paper')).toBeNull();
   await expect(page.locator('[data-print]:not([inert])')).toHaveCount(4);
 });
 
-test('도착 안내판은 원본 비율의 국기와 포인터 아래 한 글자의 플랩을 표시한다', async ({
+test('도착 안내판은 한 칸에서 공항을 미리 보고 클릭과 키보드로 정보를 넘긴다', async ({
   page,
 }) => {
   await page.goto(url);
   await page.getByRole('button', { name: '비행 건너뛰기' }).click();
   const board = page.locator('[data-board]');
+  const control = board.getByRole('button');
   const flag = board.locator('img[data-flag]');
   await expect(flag).toHaveAttribute('src', /flags\/es\.webp/);
-  const glyphs = board.locator('[data-glyph]');
-  const rCell = glyphs.nth(2).locator('..');
-  await rCell.hover();
-  const active = board.locator('[data-reel]');
-  await expect(active).toHaveCount(1);
-  await expect(glyphs.nth(2).locator('..').locator('[data-reel]')).toHaveCount(
-    1
-  );
-  const leaves = await rCell.locator('[data-reel]').evaluate(reel => ({
-    faces: new Set(
-      Array.from(reel.querySelectorAll('i'), leaf => leaf.textContent)
-    ).size,
-    rotating: reel.getAnimations({ subtree: true }).length,
-  }));
-  expect(leaves).toEqual({ faces: 2, rotating: 2 });
-  await glyphs.nth(4).locator('..').hover();
-  await expect(active).toHaveCount(1);
-  await expect(glyphs.nth(4).locator('..').locator('[data-reel]')).toHaveCount(
-    1
-  );
-  await expect(active).toHaveCount(0);
-  await expect(glyphs.nth(4)).toHaveText('E');
+  const drums = control.locator('[data-drum]');
+  const letter = (i: number) => drums.nth(i).locator('[data-letter]');
+  await drums.nth(2).hover();
+  await expect(letter(2)).toHaveText('BCN');
+  await expect(letter(1)).toHaveText('A');
+  await expect(letter(3)).toHaveText('C');
+  await expect(control).toContainText('El Prat');
+  await drums.nth(3).evaluate(cell => {
+    const observer = new MutationObserver(() => {
+      cell.dataset.turning = String(
+        cell.closest('button')?.querySelectorAll('[data-reel]:not([hidden])')
+          .length
+      );
+      observer.disconnect();
+    });
+    observer.observe(cell.querySelector('[data-reel]')!, {
+      attributeFilter: ['hidden'],
+    });
+  });
+  await drums.nth(3).hover();
+  await expect(drums.nth(3)).toHaveAttribute('data-turning', '1');
+  await expect(letter(2)).toHaveText('R');
+  await drums.nth(2).click();
+  const reading = page.locator('#atlas-board-reading');
+  await expect(reading).toHaveText('공항 El Prat');
+  await expect(letter(0)).toHaveText('E');
+  await expect(letter(1)).toHaveText('L');
+  await control.press('Space');
+  await expect(reading).toHaveText('지도 핀 위도 41.390° N');
+  await expect(control.locator('[data-reel]:visible')).toHaveCount(0);
+  await control.press('Enter');
+  await expect(reading).toHaveText('지도 핀 경도 2.169° E');
   await page
     .getByRole('button', { name: 'London', exact: true })
     .press('Shift+Enter');
   await expect(flag).toHaveAttribute('src', /flags\/gb\.webp/);
+  await expect(reading).toHaveText('도시 London');
   await expect
     .poll(() => flag.evaluate(el => el.clientWidth / el.clientHeight))
     .toBeCloseTo(2, 1);

@@ -8,6 +8,7 @@ export const cities = {
     name: 'Barcelona',
     country: 'Spain',
     code: 'BCN',
+    airport: 'El Prat',
     flag: 'es',
     area: 'europe',
   },
@@ -15,6 +16,7 @@ export const cities = {
     name: 'London',
     country: 'United Kingdom',
     code: 'LHR',
+    airport: 'Heathrow',
     flag: 'gb',
     area: 'europe',
   },
@@ -22,6 +24,7 @@ export const cities = {
     name: 'Singapore',
     country: 'Singapore',
     code: 'SIN',
+    airport: 'Changi',
     flag: 'sg',
     area: 'malaya',
   },
@@ -29,6 +32,7 @@ export const cities = {
     name: 'Tokyo',
     country: 'Japan',
     code: 'HND',
+    airport: 'Haneda',
     flag: 'jp',
     area: 'japan',
   },
@@ -36,6 +40,7 @@ export const cities = {
     name: 'Osaka',
     country: 'Japan',
     code: 'KIX',
+    airport: 'Kansai',
     flag: 'jp',
     area: 'japan',
   },
@@ -59,13 +64,14 @@ export function cityCamera(id: CityId) {
   const [lon, lat] = maps[id].pin;
   return landing(lon, lat);
 }
-export function coordinates(id: CityId) {
+export function pinCoordinates(id: CityId) {
   const [lon, lat] = maps[id].pin;
-  return (
-    lat.toFixed(3) +
-    '° N  /  ' +
-    Math.abs(lon).toFixed(3) +
-    '° ' +
-    (lon < 0 ? 'W' : 'E')
-  );
+  return {
+    latitude: Math.abs(lat).toFixed(3) + '° ' + (lat < 0 ? 'S' : 'N'),
+    longitude: Math.abs(lon).toFixed(3) + '° ' + (lon < 0 ? 'W' : 'E'),
+  };
+}
+export function coordinates(id: CityId) {
+  const { latitude, longitude } = pinCoordinates(id);
+  return latitude + '  /  ' + longitude;
 }

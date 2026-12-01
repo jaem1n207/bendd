@@ -1,102 +1,167 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
-import { FlightMode } from '@/components/travel-atlas/lib/flight';
 import styles from '@/components/travel-atlas/ui/atlas.module.css';
 
-const POINTER_MOTION =
-  '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const TURN_TIMES = [152, 176, 212];
+export enum FlapMotion {
+  Settle,
+  Turn,
+  Preview,
+}
 
-function HoverReel({ glyph, finish }: { glyph: string; finish: () => void }) {
-  const [turn, setTurn] = useState(0);
-  const i = LETTERS.indexOf(glyph);
-  const leaves = [glyph, LETTERS[(i + 24) % 26], LETTERS[(i + 25) % 26], glyph];
-  const current = leaves[turn],
-    next = leaves[turn + 1];
-  function advance() {
-    if (turn + 1 === TURN_TIMES.length) {
-      finish();
-    } else {
-      setTurn(turn + 1);
+const RIM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const INDEX_MS = 92;
+const FALL_MS = 148;
+const HINGE = [
+  { transform: 'rotateX(0deg)', easing: 'cubic-bezier(.25,.42,.73,1)' },
+  {
+    offset: 0.46,
+    transform: 'rotateX(-82deg)',
+    easing: 'cubic-bezier(.41,.05,.68,.8)',
+  },
+  { transform: 'rotateX(-180deg)' },
+];
+
+function printLeaf(face: HTMLElement, value: string) {
+  face.textContent = value;
+  face.toggleAttribute('data-small', value.length > 1);
+}
+
+function fitDrum(cell: HTMLElement, strike: () => void) {
+  const letter = cell.querySelector<HTMLElement>('[data-letter]')!;
+  const reel = cell.querySelector<HTMLElement>('[data-reel]')!;
+  const blade = reel.querySelector<HTMLElement>('[data-blade]')!;
+  const shade = reel.querySelector<HTMLElement>('[data-shade]')!;
+  const [upper, lower, front, back] = reel.querySelectorAll<HTMLElement>('i');
+  let seated = letter.textContent ?? '';
+  let wanted = seated;
+  let moving: Animation | undefined;
+  let shadow: Animation | undefined;
+  let startDelay = 0;
+
+  function park(value: string) {
+    if (moving) {
+      moving.onfinish = null;
+      moving.cancel();
+      shadow?.cancel();
+      moving = undefined;
+      shadow = undefined;
     }
+    seated = value;
+    printLeaf(letter, value);
+    reel.hidden = true;
   }
-  return (
-    <span className={styles.reel} data-reel="">
-      <span className={styles.upper}>
-        <i>{next}</i>
-      </span>
-      <span className={styles.lower}>
-        <i>{current}</i>
-      </span>
-      <span
-        key={'out' + turn}
-        className={styles.turnOut}
-        style={{ animationDuration: TURN_TIMES[turn] + 'ms' }}
-      >
-        <i>{current}</i>
-      </span>
-      <span
-        key={'in' + turn}
-        className={styles.turnIn}
-        style={{ animationDuration: TURN_TIMES[turn] + 'ms' }}
-        onAnimationEnd={advance}
-      >
-        <i>{next}</i>
-      </span>
-    </span>
-  );
+
+  function turn(value: string, duration: number, delay: number) {
+    startDelay = delay;
+    printLeaf(upper, value);
+    printLeaf(lower, seated);
+    printLeaf(front, seated);
+    printLeaf(back, value);
+    reel.hidden = false;
+    const timing: KeyframeAnimationOptions = { duration, delay, fill: 'both' };
+    const fall = blade.animate(HINGE, timing);
+    shadow = shade.animate(
+      [{ opacity: 0 }, { offset: 0.48, opacity: 0.64 }, { opacity: 0 }],
+      timing
+    );
+    moving = fall;
+    fall.onfinish = () => {
+      if (moving !== fall) {
+        return;
+      }
+      park(fall.playbackRate < 0 ? seated : value);
+      strike();
+      if (wanted !== seated) {
+        turn(wanted, FALL_MS, 0);
+      }
+    };
+  }
+
+  return {
+    set(value: string, motion: FlapMotion, delay: number) {
+      wanted = value;
+      if (motion === FlapMotion.Settle || typeof blade.animate !== 'function') {
+        park(value);
+        return;
+      }
+      if (moving) {
+        // Catch the same sheet on the hinge. A different request takes the next tooth.
+        const reversing = moving.playbackRate < 0;
+        if ((value === seated) !== reversing) {
+          if (value === seated && Number(moving.currentTime) <= startDelay) {
+            park(value);
+          } else {
+            moving.reverse();
+            shadow?.reverse();
+          }
+        }
+        return;
+      }
+      if (value === seated) {
+        return;
+      }
+      const index = RIM.indexOf(seated);
+      const neighbor = RIM[(index + 1) % RIM.length];
+      if (motion === FlapMotion.Preview && neighbor !== value) {
+        turn(neighbor, INDEX_MS, 0);
+      } else {
+        turn(value, FALL_MS, delay);
+      }
+    },
+    stop() {
+      park(wanted);
+    },
+  };
 }
 
 export function SplitFlapCell({
-  glyph,
-  mode,
+  slot,
+  value,
+  motion,
+  delay,
+  strike,
 }: {
-  glyph?: string;
-  mode: FlightMode;
+  slot: number;
+  value: string;
+  motion: FlapMotion;
+  delay: number;
+  strike: () => void;
 }) {
-  const [activeGlyph, setActiveGlyph] = useState<string>();
-  const turning = Boolean(glyph && activeGlyph === glyph);
-  useEffect(() => {
-    if (!turning) {
-      return;
-    }
-    const motion = matchMedia(POINTER_MOTION);
-    const settle = () => setActiveGlyph(undefined);
-    if (!motion.matches || mode !== FlightMode.Arrived) {
-      settle();
-      return;
-    }
-    motion.addEventListener('change', settle);
-    return () => motion.removeEventListener('change', settle);
-  }, [turning, mode]);
+  const cell = useRef<HTMLSpanElement>(null);
+  const drum = useRef<ReturnType<typeof fitDrum> | null>(null);
+  const [initial] = useState(value);
+  useLayoutEffect(() => {
+    const motor = fitDrum(cell.current!, strike);
+    drum.current = motor;
+    return () => {
+      motor.stop();
+      drum.current = null;
+    };
+  }, [strike]);
+  useLayoutEffect(() => {
+    drum.current?.set(value, motion, delay);
+  }, [value, motion, delay]);
 
   return (
-    <div
-      className={styles.cell}
-      hidden={!glyph}
-      onPointerEnter={event => {
-        if (
-          event.pointerType === 'mouse' &&
-          mode === FlightMode.Arrived &&
-          matchMedia(POINTER_MOTION).matches
-        ) {
-          setActiveGlyph(glyph);
-        }
-      }}
-      onPointerLeave={() => setActiveGlyph(undefined)}
-    >
-      <b data-glyph="">{glyph}</b>
-      <span data-flap="" className={styles.flap} hidden>
-        <i />
+    <span ref={cell} className={styles.cell} data-drum={slot}>
+      <b data-letter="">{initial}</b>
+      <span className={styles.reel} data-reel="" hidden>
+        <span className={styles.upper}>
+          <i />
+        </span>
+        <span className={styles.lower}>
+          <i />
+        </span>
+        <span className={styles.leafShadow} data-shade="" />
+        <span className={styles.blade} data-blade="">
+          <span className={styles.front}>
+            <i />
+          </span>
+          <span className={styles.back}>
+            <i />
+          </span>
+        </span>
       </span>
-      {turning && glyph && mode === FlightMode.Arrived && (
-        <HoverReel
-          key={glyph}
-          glyph={glyph}
-          finish={() => setActiveGlyph(undefined)}
-        />
-      )}
-    </div>
+    </span>
   );
 }

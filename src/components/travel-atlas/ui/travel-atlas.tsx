@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   Globe2,
-  Plane,
   SkipForward,
   Volume2,
   VolumeX,
@@ -13,6 +12,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -34,14 +34,12 @@ import {
   createJourney,
   SoundPreference,
 } from '@/components/travel-atlas/model/journey';
-import { SplitFlapCell } from '@/components/travel-atlas/ui/split-flap-cell';
+import { ArrivalBoard } from '@/components/travel-atlas/ui/arrival-board';
 import { PhotoViewer } from '@/components/travel-atlas/ui/photo-viewer';
 import styles from '@/components/travel-atlas/ui/atlas.module.css';
 
 const DIRECT = ['barcelona', 'london', 'singapore'] as const;
 const JAPAN = ['tokyo', 'osaka'] as const;
-const CELL_COUNT = 9;
-const CELL_SLOTS = Array.from({ length: CELL_COUNT }, (_, i) => i);
 
 function moveFocus(e: KeyboardEvent<HTMLElement>) {
   if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
@@ -141,6 +139,7 @@ export function TravelAtlas() {
     }
     useSoundStore.getState().toggleSoundEnabled();
   }
+  const strike = useCallback(() => journey.current?.strikeFlap(), []);
   const arrived = mode === FlightMode.Arrived;
   const status = arrived
     ? 'Arrived'
@@ -224,35 +223,7 @@ export function TravelAtlas() {
             </b>
           </span>
         </div>
-        <div className={styles.board} data-board="" aria-hidden="true">
-          <div className={styles.boardHead}>
-            <span>
-              <Plane size={16} fill="currentColor" /> Arrival
-            </span>
-            <b>Arrived</b>
-          </div>
-          <div className={styles.cells}>
-            {CELL_SLOTS.map(i => (
-              <SplitFlapCell
-                key={i}
-                glyph={city.name[i]?.toUpperCase()}
-                mode={mode}
-              />
-            ))}
-          </div>
-          <div className={styles.boardFoot}>
-            <strong>{city.code}</strong>
-            <span>{city.country}</span>
-            <Image
-              data-flag={city.flag}
-              src={'/travel-atlas/flags/' + city.flag + '.webp'}
-              alt=""
-              width={city.flag === 'gb' ? 36 : 27}
-              height={18}
-              unoptimized
-            />
-          </div>
-        </div>
+        <ArrivalBoard id={id} arrived={arrived} strike={strike} />
       </div>
       <div
         className={styles.crosshair}

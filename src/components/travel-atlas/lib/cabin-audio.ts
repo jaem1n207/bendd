@@ -5,9 +5,44 @@ export enum CabinCue {
   Landing,
 }
 
+const FLAP_SECONDS = 0.078;
+const FLAP_RATES = [1, 0.953, 1.036, 0.981, 1.017];
+
+// A dry pawl strike followed by the plastic leaf hitting the hollow case.
+function makeFlapBuffer(ctx: AudioContext) {
+  const buffer = ctx.createBuffer(
+    1,
+    Math.ceil(ctx.sampleRate * FLAP_SECONDS),
+    ctx.sampleRate
+  );
+  const samples = buffer.getChannelData(0);
+  let previous = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / ctx.sampleRate;
+    const white = Math.random() * 2 - 1;
+    const edge = (white - previous) * 0.5;
+    previous = white;
+    const pawl =
+      (edge * 0.86 + 0.22 * Math.sin(2 * Math.PI * 2180 * t)) *
+      Math.exp(-t * 630);
+    const hit = Math.max(0, t - 0.011);
+    const shell =
+      (0.45 * Math.sin(2 * Math.PI * 710 * hit) +
+        0.27 * Math.sin(2 * Math.PI * 1260 * hit)) *
+      Math.exp(-hit * 155);
+    const stop =
+      (shell + white * 0.49 * Math.exp(-hit * 420)) * Math.min(1, hit * 3200);
+    samples[i] = Math.tanh(pawl + stop) * Math.min(1, t * 6000);
+  }
+  return buffer;
+}
+
 export function createCabinAudio() {
   let context: AudioContext | undefined;
   let noise: AudioBuffer | undefined;
+  let flap: AudioBuffer | undefined;
+  let lastStrike = -Infinity;
+  let tooth = 0;
   let bed:
     | {
         source: AudioBufferSourceNode;
@@ -130,15 +165,19 @@ export function createCabinAudio() {
     if (!context || context.state !== 'running') {
       return;
     }
-    const osc = context.createOscillator(),
-      amp = context.createGain(),
-      now = context.currentTime;
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(175, now + 0.026);
-    amp.gain.setValueAtTime(0.042, now);
-    amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
-    playVoice(context, osc, amp, now, now + 0.04);
+    const now = context.currentTime;
+    if (now - lastStrike < 0.012) {
+      return;
+    }
+    lastStrike = now;
+    flap ??= makeFlapBuffer(context);
+    const leaf = context.createBufferSource();
+    const level = context.createGain();
+    const rate = FLAP_RATES[tooth++ % FLAP_RATES.length];
+    leaf.buffer = flap;
+    leaf.playbackRate.value = rate;
+    level.gain.value = 0.23;
+    playVoice(context, leaf, level, now, now + flap.duration / rate);
   }
   function arrival() {
     if (!context || context.state !== 'running') {
