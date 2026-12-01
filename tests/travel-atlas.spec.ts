@@ -84,7 +84,7 @@ async function measureWaveAtLimb(times: number[]) {
     }
     return { t, skyPixels, litSky, litGround };
   }
-  // Wait for the opt-in material on a cold page before comparing the limb.
+  // Wait for the wave material on a cold page before comparing the limb.
   const end = performance.now() + 8000;
   while (measure(times[0], 0).litGround === 0 && performance.now() < end) {
     await new Promise(resolve => setTimeout(resolve, 40));
@@ -106,7 +106,24 @@ test('파동이 지평선을 돌아갈 때 보이는 지표만 밝히고 하늘�
   }
 });
 
-test('파동 실험을 같은 프레임에서 켜고 끄면 원래 지표가 복원된다', async ({
+test('일반 첫 비행에서만 지표 파동을 준비한다', async ({ page }) => {
+  let maps = 0;
+  page.on('request', request => {
+    if (request.url().endsWith('/opening-current.webp')) {
+      maps++;
+    }
+  });
+  await page.goto(url);
+  const main = page.getByRole('main');
+  await expect(main).toHaveAttribute('data-booted', 'true');
+  await expect.poll(() => maps).toBe(1);
+  await page.reload();
+  await expect(main).toHaveAttribute('data-booted', 'true');
+  await expect(main).toHaveAttribute('data-mode', 'arrived');
+  expect(maps).toBe(1);
+});
+
+test('검수 화면에서 지표 파동을 켜고 끄면 같은 프레임이 복원된다', async ({
   page,
 }) => {
   const currents: string[] = [];
@@ -115,10 +132,10 @@ test('파동 실험을 같은 프레임에서 켜고 끄면 원래 지표가 복
       currents.push(request.url());
     }
   });
-  await page.goto(url + '?studio=1');
+  await page.goto(url + '?studio=1&wave=0');
   const main = page.getByRole('main');
   await expect(main).toHaveAttribute('data-booted', 'true');
-  const toggle = page.getByRole('button', { name: '파동 실험' });
+  const toggle = page.getByRole('button', { name: '지표 파동' });
   const stamp = (time: number) =>
     main.evaluate((root, t) => {
       const slider = root.querySelector<HTMLInputElement>('[data-timeline]')!;
@@ -148,14 +165,14 @@ test('파동 실험을 같은 프레임에서 켜고 끄면 원래 지표가 복
   await toggle.press('Space');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(main).toHaveAttribute('data-elapsed', '2.280');
-  await expect(page).toHaveURL(/wave=1/);
+  await expect(page).toHaveURL(/\?studio=1$/);
   await expect.poll(() => stamp(2.28)).not.toBe(original);
   expect(await stamp(1.32)).toBe(early);
   expect(await stamp(6.2)).toBe(descent);
   await stamp(2.28);
   await toggle.press('Space');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(page).toHaveURL(/\?studio=1$/);
+  await expect(page).toHaveURL(/wave=0/);
   await expect(main).toHaveAttribute('data-elapsed', '2.280');
   expect(await stamp(2.28)).toBe(original);
   expect(currents).toHaveLength(1);
@@ -165,7 +182,7 @@ test('파동 실험을 같은 프레임에서 켜고 끄면 원래 지표가 복
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
 });
 
-test('실험 지도 준비는 첫 암전에서 기다리고 대기 중 Skip은 즉시 도착한다', async ({
+test('첫 암전에서 파동 지도를 기다리는 동안에도 Skip은 즉시 도착한다', async ({
   page,
 }) => {
   let release!: () => void;
@@ -177,7 +194,7 @@ test('실험 지도 준비는 첫 암전에서 기다리고 대기 중 Skip은 �
     await route.abort().catch(() => {});
   });
   const requested = page.waitForRequest('**/opening-current.webp');
-  await page.goto(url + '?studio=1&wave=1');
+  await page.goto(url + '?studio=1');
   const main = page.getByRole('main');
   try {
     await requested;
@@ -504,7 +521,9 @@ test('모션 감소로 첫 진입하면 정적 지도를 쓰고 다음 비행에
 }) => {
   const terrain: string[] = [];
   page.on('request', req => {
-    if (/\/maps\/.*(?:-lanes|-coasts|earth)\.webp/.test(req.url())) {
+    if (
+      /\/maps\/.*(?:-lanes|-coasts|earth|opening-current)\.webp/.test(req.url())
+    ) {
       terrain.push(req.url());
     }
   });

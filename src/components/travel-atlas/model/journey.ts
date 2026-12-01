@@ -52,6 +52,12 @@ enum OpeningLights {
 }
 const PHOTO_STAGGER = 0.84;
 
+function openingLights(params: URLSearchParams) {
+  return params.get('wave') === '0'
+    ? OpeningLights.Streets
+    : OpeningLights.Wave;
+}
+
 function flapLetter(name: string, slot: number, turn: number) {
   return turn >= FLAP_TURNS
     ? name[slot]
@@ -110,7 +116,7 @@ export function createJourney(
     /* Storage is optional. */
   }
   const params = new URLSearchParams(location.search);
-  let useCurrent = params.get('wave') === '1';
+  let lights = openingLights(params);
   let currentRequest: AbortController | undefined;
   let currentReady = false;
   const studio =
@@ -135,7 +141,10 @@ export function createJourney(
     height = root.clientHeight;
   let mode = flight.mode;
   root.dataset.studio = String(studio);
-  currentToggle.setAttribute('aria-pressed', String(useCurrent));
+  currentToggle.setAttribute(
+    'aria-pressed',
+    String(lights === OpeningLights.Wave)
+  );
   onState(id, mode);
 
   function cancelClouds() {
@@ -171,7 +180,7 @@ export function createJourney(
   }
   async function prepareCurrent() {
     if (
-      !useCurrent ||
+      lights !== OpeningLights.Wave ||
       !terrain ||
       currentReady ||
       currentRequest ||
@@ -192,7 +201,7 @@ export function createJourney(
       }
       currentToggle.title =
         '파동 지도를 불러오지 못했습니다. 다시 누르면 재시도합니다.';
-      setCurrent(OpeningLights.Streets);
+      applyCurrent(OpeningLights.Streets);
     } finally {
       if (currentRequest === controller) {
         currentRequest = undefined;
@@ -202,10 +211,13 @@ export function createJourney(
       }
     }
   }
-  function readCurrent() {
-    useCurrent = new URLSearchParams(location.search).get('wave') === '1';
-    currentToggle.setAttribute('aria-pressed', String(useCurrent));
-    if (useCurrent) {
+  function applyCurrent(choice: OpeningLights) {
+    lights = choice;
+    currentToggle.setAttribute(
+      'aria-pressed',
+      String(choice === OpeningLights.Wave)
+    );
+    if (choice === OpeningLights.Wave) {
       currentToggle.removeAttribute('title');
       void prepareCurrent();
     } else {
@@ -215,15 +227,18 @@ export function createJourney(
     paint();
     schedule();
   }
+  function readCurrent() {
+    applyCurrent(openingLights(new URLSearchParams(location.search)));
+  }
   function setCurrent(choice: OpeningLights) {
     const url = new URL(location.href);
     if (choice === OpeningLights.Wave) {
-      url.searchParams.set('wave', '1');
-    } else {
       url.searchParams.delete('wave');
+    } else {
+      url.searchParams.set('wave', '0');
     }
-    window.history.replaceState(null, '', url);
-    readCurrent();
+    window.history.replaceState(window.history.state, '', url);
+    applyCurrent(choice);
   }
   function updateState(next: FlightMode) {
     mode = next;
@@ -342,7 +357,7 @@ export function createJourney(
       previousTerrain = undefined;
     }
     const currentTime =
-      useCurrent &&
+      lights === OpeningLights.Wave &&
       currentReady &&
       mode === FlightMode.Wake &&
       elapsed >= IGNITION_AT &&
@@ -903,7 +918,11 @@ export function createJourney(
     },
     toggleCurrent() {
       if (studio) {
-        setCurrent(useCurrent ? OpeningLights.Streets : OpeningLights.Wave);
+        setCurrent(
+          lights === OpeningLights.Wave
+            ? OpeningLights.Streets
+            : OpeningLights.Wave
+        );
       }
     },
     destroy() {

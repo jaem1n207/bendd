@@ -408,10 +408,10 @@ export function TravelAtlas() {
         <button onClick={() => journey.current?.probe()}>기준점</button>
         <button
           data-current-toggle=""
-          aria-pressed="false"
+          aria-pressed="true"
           onClick={() => journey.current?.toggleCurrent()}
         >
-          파동 실험
+          지표 파동
         </button>
       </div>
       <p className="sr-only" role="status">

@@ -14,6 +14,7 @@ import opening from '@/components/travel-atlas/model/opening.json';
 
 const RELEASE = 1.7;
 const START_SCALE_KM = 0.55;
+const MAX_AURORA_KM = 16;
 const SPREAD_RATE =
   Math.log1p((Math.PI * EARTH_KM) / START_SCALE_KM) / (DESCENT_AT - RELEASE);
 
@@ -29,7 +30,7 @@ varying vec2 screen;
 const float R=${EARTH_KM.toFixed(1)}, PI=3.14159265, scaleKm=${START_SCALE_KM.toFixed(3)}, rate=${SPREAD_RATE.toFixed(8)};
 uniform vec3 hub;
 uniform vec2 axis, lens, tilt, compass, eyeLat, aim;
-uniform float rangeKm, clock, meshLimb;
+uniform float rangeKm, clock, meshLimb, auroraHeight;
 uniform sampler2D circuits, globe;
 uniform vec3 citySheet, districtSheet, coastSheet;
 uniform float eyeLon;
@@ -42,23 +43,72 @@ float swell(float az){
 float reached(float km){return log(1.+km/scaleKm)/rate;}
 float band(float x,float width){float v=x/width;return exp(-v*v);}
 float fadeOut(){return 1.-smoothstep(2.87,${(DESCENT_AT - RELEASE).toFixed(2)},clock);}
-vec3 surfaceFront(float az,float age,float km){
-  float gust=swell(az);
-  float phase=age-delayAt(az);
+vec3 surfaceFront(float phase,float gust,float km){
   float crest=band(phase,.010+.008/(1.+km));
   float shoulder=band(phase-.018,.040);
-  // Delay the folds along each great circle so the wake lies behind the crest.
-  float curl=.5+.5*sin(5.*az+.8*sin(3.*az)-.44*clock);
-  float trail=.047+.076*gust+.029*curl;
-  float ribbon=band(phase-trail,.013+.017*gust);
-  float silk=pow(.5+.5*cos(18.*az+2.8*sin(7.*az)+8.*phase-.58*clock),3.);
-  float thread=band(phase-trail-.027-.014*curl,.009);
-  vec3 teal=vec3(.032,.60,.69), violet=vec3(.44,.26,.84);
-  vec3 dye=mix(teal,violet,smoothstep(.32,.91,gust+.14*curl));
   float wake=smoothstep(.025,.11,phase)*exp(-max(0.,phase)*5.);
   return vec3(1.,.86,.63)*crest*(.59+.49*gust)
-    +teal*shoulder*(.25+.48*gust)
-    +dye*(ribbon*(.31+.66*silk)+thread*(.13+.48*silk)+wake*.17)*(.29+.94*gust);
+    +vec3(.032,.60,.69)*(shoulder*(.25+.48*gust)+wake*.105);
+}
+
+float curtainLag(float az){
+  return .071+.024*sin(4.*az+.8*sin(3.*az)-.40*clock)
+    +.017*sin(9.*az+.31*clock);
+}
+// Average a soft sheet over a ray segment, including rays nearly parallel to it.
+float sheetDensity(float a,float b){
+  const float width=.031;
+  float span=abs(b-a);
+  float integral=smoothstep(-width,width,max(a,b))-smoothstep(-width,width,min(a,b));
+  float middle=clamp((a+b)*.5/width,-1.,1.);
+  return mix(1.-middle*middle,(4./3.)*width*integral/max(.0001,span),smoothstep(.0001,.002,span));
+}
+vec3 curtainColor(float bearing,float h,float gust){
+  float bend=bearing+.036*sin(5.*bearing+2.5*h-.52*clock)+.021*h*sin(9.*bearing+.43*clock);
+  float fold=.5+.5*cos(20.*bend+2.6*sin(6.*bend)-2.7*h);
+  float threads=pow(.5+.5*cos(112.*bend+2.5*sin(13.*bend)-3.3*h),5.);
+  vec3 color=mix(vec3(.055,.77,.51),vec3(.08,.62,.84),.23+.56*(1.-gust));
+  color=mix(color,vec3(.60,.26,.84),smoothstep(.24,.81,h+.23*sin(3.*bend)));
+  float tip=.70+.24*fold+.06*sin(7.*bend);
+  float crown=1.-smoothstep(tip-.33,tip,h);
+  float hem=band(h-.08,.13)*(.16+.22*fold);
+  return crown*(color*(.21+.70*fold*fold+.48*threads)+vec3(.13,.78,.64)*hem);
+}
+vec3 aurora(float phase,float az,float gust,vec2 groundTangent,
+            vec3 offset,vec3 sourceUp,vec3 east,vec3 viewRay,float root){
+  if(phase<=-.15 || phase>.88 || auroraHeight<=0.)return vec3(0.);
+  vec3 north=cross(sourceUp,east);
+  float height=auroraHeight*(.42+.58*gust);
+  vec3 ray=vec3(viewRay.x*compass.x+viewRay.y*compass.y,
+    viewRay.y*compass.x-viewRay.x*compass.y,viewRay.z);
+  float bottom=phase-curtainLag(az);
+  vec2 from=groundTangent;
+  vec3 light=vec3(0.);
+  const int layers=4;
+  for(int i=1;i<=layers;i++){
+    // The shell and its foot share the source's geographic bearing.
+    float topHeight=float(i)/float(layers), km=height*topHeight;
+    float shell=km*(2.*R+km), travel=shell/(root+sqrt(root*root+shell));
+    vec3 foot=(offset-ray*travel-sourceUp*km)*(R/(R+km));
+    vec2 to=vec2(dot(foot,east),dot(foot,north));
+    float topAz=atan(to.y,to.x+.00001);
+    float arc=2.*R*asin(min(1.,length(foot)/(2.*R)));
+    float lean=.028+.029*gust+.022*sin(4.*topAz-.37*clock);
+    float top=clock-reached(arc)-delayAt(topAz)-curtainLag(topAz)-topHeight*lean;
+    float density=sheetDensity(bottom,top);
+    if(density>.001){
+      float slope=bottom-top;
+      float fraction=clamp(.5+.5*(bottom+top)*slope/(slope*slope+.0003),0.,1.);
+      vec2 tangent=mix(from,to,fraction);
+      float h=(float(i-1)+fraction)/float(layers);
+      light+=density*curtainColor(atan(tangent.y,tangent.x+.00001),h,gust);
+    }
+    from=to;
+    bottom=top;
+  }
+  // Elevated folds can overlap the near edge of unlit ground in projection.
+  float envelope=smoothstep(-.15,-.045,phase)*(1.-smoothstep(.64,.88,phase));
+  return (1.-exp(-1.18*light))*envelope*(.40+.80*gust);
 }
 
 float coverage(vec2 uv){
@@ -114,7 +164,10 @@ void main(){
   float sector=dot(radial,aim);
   float aspect=clamp(1.+sector*.90,.48,1.85);
   float az=atan(radial.y,radial.x+.00001);
-  light+=smoothstep(-.02,.09,clock)*aspect*surfaceFront(az,age,distanceKm);
+  float phase=age-delayAt(az), gust=swell(az);
+  vec3 front=surfaceFront(phase,gust,distanceKm);
+  vec3 curtain=aurora(phase,az,gust,tangent,offset,normal,east,ray,root);
+  light+=smoothstep(-.02,.09,clock)*aspect*(front+curtain);
 
   float sinLat=clamp((en.y*eyeLat.x+(R+up)*eyeLat.y)/R,-.999999,.999999);
   float lon=eyeLon+atan(en.x,(R+up)*eyeLat.x-en.y*eyeLat.y);
@@ -179,6 +232,7 @@ export function createEnergyWave(
       'rangeKm',
       'clock',
       'meshLimb',
+      'auroraHeight',
     ].map(name => [name, gl.getUniformLocation(program, name)])
   );
   gl.useProgram(program);
@@ -236,7 +290,18 @@ export function createEnergyWave(
       );
       gl.uniform1f(u.eyeLon, cam.lon * RAD);
       gl.uniform1f(u.rangeKm, cam.range);
-      gl.uniform1f(u.clock, time - RELEASE);
+      const clock = time - RELEASE;
+      const radius =
+        START_SCALE_KM * Math.expm1(SPREAD_RATE * Math.max(0, clock));
+      gl.uniform1f(u.clock, clock);
+      gl.uniform1f(
+        u.auroraHeight,
+        Math.min(
+          MAX_AURORA_KM,
+          0.52 * radius ** 0.82,
+          0.54 * cam.range * Math.sin(tilt)
+        )
+      );
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, streets);
       gl.activeTexture(gl.TEXTURE1);
