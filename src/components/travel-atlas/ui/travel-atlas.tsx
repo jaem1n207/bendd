@@ -156,6 +156,9 @@ export function TravelAtlas() {
       data-port={id}
       aria-labelledby="atlas-title"
     >
+      <h1 id="atlas-title" className="sr-only">
+        Travel Atlas
+      </h1>
       <div className={styles.sky} aria-hidden="true" />
       <div
         className={styles.still}
@@ -176,14 +179,15 @@ export function TravelAtlas() {
         aria-hidden="true"
       />
       <header className={styles.header}>
-        <div className={styles.brand}>
-          <Link href="/" prefetch={false} aria-label="bendd 홈으로">
-            <ArrowLeft size={14} />
-            bendd.
-          </Link>
-          <span className={styles.divider} />
-          <h1 id="atlas-title">Travel Atlas</h1>
-        </div>
+        <Link
+          className={styles.homeLink}
+          href="/"
+          prefetch={false}
+          aria-label="bendd 홈으로"
+        >
+          <ArrowLeft size={14} />
+          bendd.
+        </Link>
         <div className={styles.controls}>
           {!arrived && (
             <button

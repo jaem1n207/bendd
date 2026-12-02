@@ -152,8 +152,7 @@
   gap: 14px;
   height: 44px;
 }
-.brand,
-.brand a,
+.homeLink,
 .controls,
 .boardHead,
 .boardHead span,
@@ -164,30 +163,14 @@
   display: flex;
   align-items: center;
 }
-.brand {
-  gap: 17px;
-  text-shadow: 0 1px 9px hsl(var(--black) / 0.65);
-}
-.brand a {
+.homeLink {
   min-height: 44px;
   gap: 6px;
   font-weight: 650;
   font-size: 15px;
   color: hsl(var(--cream) / 0.8);
   text-decoration: none;
-}
-.brand h1 {
-  margin: 0;
-  font:
-    italic 500 clamp(23px, 2vw, 32px) / 1 Georgia,
-    serif;
-  letter-spacing: -0.052em;
-  color: hsl(var(--cream));
-}
-.divider {
-  height: 17px;
-  width: 1px;
-  background: hsl(var(--cream) / 0.32);
+  text-shadow: 0 1px 9px hsl(var(--black) / 0.65);
 }
 .controls {
   gap: 9px;
@@ -952,14 +935,8 @@ button.boardFace {
   .header {
     top: max(13px, env(safe-area-inset-top));
   }
-  .brand {
-    gap: 11px;
-  }
-  .brand a {
+  .homeLink {
     font-size: 12px;
-  }
-  .brand h1 {
-    font-size: 23px;
   }
   .board {
     width: min(70vw, 310px);
