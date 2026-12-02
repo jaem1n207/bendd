@@ -765,9 +765,7 @@ test('싱가포르 순항 중 도쿄로 바꿔도 기체 고도와 카메라 높
   }
 });
 
-test('새 도시의 지도 텍스처는 프레임마다 한 장씩 업로드한다', async ({
-  page,
-}) => {
+test('새 도시의 지도는 프레임당 최대 2MiB씩 전송한다', async ({ page }) => {
   await page.goto(url + '?studio=1');
   const main = page.getByRole('main');
   await expect(main).toHaveAttribute('data-booted', 'true');
@@ -779,15 +777,36 @@ test('새 도시의 지도 텍스처는 프레임마다 한 장씩 업로드한�
     }
     const gl = element.getContext('webgl')!;
     const upload = gl.texImage2D;
+    const subImage = gl.texSubImage2D;
+    let largest = 0,
+      frameTexels = 0,
+      transferred = 0;
+    function observePixels(args: unknown[]) {
+      const image = args.at(-1);
+      if (image instanceof ImageBitmap) {
+        const texels = image.width * image.height;
+        frameTexels += texels;
+        transferred += texels;
+        largest = Math.max(largest, frameTexels);
+        element.dataset.largestUpload = String(largest);
+        element.dataset.transferred = String(transferred);
+      }
+    }
+    gl.texSubImage2D = function (...args: unknown[]) {
+      observePixels(args);
+      return Reflect.apply(subImage, gl, args);
+    };
     let count = 0,
       burst = 0,
       total = 0;
     function tick() {
       count = 0;
+      frameTexels = 0;
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
     gl.texImage2D = function (...args: unknown[]) {
+      observePixels(args);
       total++;
       burst = Math.max(++count, burst);
       element.dataset.uploads = String(total);
@@ -799,6 +818,12 @@ test('새 도시의 지도 텍스처는 프레임마다 한 장씩 업로드한�
   await expect(main).toHaveAttribute('data-map', 'ready');
   await expect(terrain).toHaveAttribute('data-uploads', '3');
   await expect(terrain).toHaveAttribute('data-burst', '1');
+  const largest = Number(await terrain.getAttribute('data-largest-upload'));
+  expect(largest).toBeGreaterThan(0);
+  expect(largest).toBeLessThanOrEqual(512 * 1024);
+  expect(Number(await terrain.getAttribute('data-transferred'))).toBe(
+    3 * 2048 ** 2
+  );
 });
 
 async function printPointer(page: Page, engine: string) {

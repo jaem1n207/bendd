@@ -6,6 +6,9 @@ import {
   project,
   routePoint,
   ROUTE_TANGENT,
+  TRAIL_SECONDS,
+  smooth,
+  type RouteGeometry,
   RAD,
   type Frame,
 } from '@/components/travel-atlas/lib/flight';
@@ -150,45 +153,123 @@ function projectAircraft(frame: Frame, w: number, h: number) {
   return { tip, heading };
 }
 
-export function traceRoute(
+type GroundPoint = ReturnType<typeof routePoint>;
+type ScreenPoint = ReturnType<typeof project>;
+type Segment = { x: number; y: number; endX: number; endY: number };
+
+const routeCache = new WeakMap<
+  object,
+  {
+    target: RouteGeometry['target'];
+    entryAltitude?: number;
+    diversion: RouteGeometry['diversion'];
+    points: GroundPoint[];
+  }
+>();
+
+function routeVertices(route: RouteGeometry) {
+  const key = route.turn ?? route.origin;
+  const stored = routeCache.get(key);
+  if (
+    stored &&
+    stored.target === route.target &&
+    stored.entryAltitude === route.entryAltitude &&
+    stored.diversion === route.diversion
+  ) {
+    return stored.points;
+  }
+  const points = Array.from({ length: ROUTE_SEGMENTS + 1 }, (_, i) =>
+    routePoint(route, i / ROUTE_SEGMENTS)
+  );
+  routeCache.set(key, {
+    target: route.target,
+    entryAltitude: route.entryAltitude,
+    diversion: route.diversion,
+    points,
+  });
+  return points;
+}
+
+// Clip before stroking. Near the horizon a projected line can be thousands
+// of viewports long, even though only a short piece needs a glow.
+function clipSegment(
+  a: ScreenPoint,
+  b: ScreenPoint,
+  w: number,
+  h: number
+): Segment | undefined {
+  const pad = 12,
+    dx = b.x - a.x,
+    dy = b.y - a.y;
+  const right = w + pad,
+    bottom = h + pad;
+  if (
+    Math.max(a.x, b.x) < -pad ||
+    Math.min(a.x, b.x) > right ||
+    Math.max(a.y, b.y) < -pad ||
+    Math.min(a.y, b.y) > bottom ||
+    (dx === 0 && dy === 0)
+  ) {
+    return;
+  }
+  const nearX = dx < 0 ? right : -pad,
+    nearY = dy < 0 ? bottom : -pad;
+  const farX = dx < 0 ? -pad : right,
+    farY = dy < 0 ? -pad : bottom;
+  const start = Math.max(
+    0,
+    dx ? (nearX - a.x) / dx : 0,
+    dy ? (nearY - a.y) / dy : 0
+  );
+  const end = Math.min(
+    1,
+    dx ? (farX - a.x) / dx : 1,
+    dy ? (farY - a.y) / dy : 1
+  );
+  if (end <= start) {
+    return;
+  }
+  return {
+    x: start === 0 ? a.x : a.x + dx * start,
+    y: start === 0 ? a.y : a.y + dy * start,
+    endX: end === 1 ? b.x : a.x + dx * end,
+    endY: end === 1 ? b.y : a.y + dy * end,
+  };
+}
+
+function traceLeg(
+  route: RouteGeometry,
+  head: number,
   frame: Frame,
   w: number,
   h: number,
-  aircraft = projectAircraft(frame, w, h)
+  limit: number,
+  append: (segment: Segment, until: number) => void
 ) {
-  const track = new Path2D();
-  const traveled = new Path2D();
-  const head = frame.routeTravel;
-  const { tip } = aircraft;
-  const insertBefore = Math.ceil(head * ROUTE_SEGMENTS);
-  let connected = false;
-
-  function projectAt(t: number) {
-    const point = routePoint(frame, t);
-    return project(point, frame.camera, w, h, point.altitude);
-  }
-  function append(point: ReturnType<typeof project>, t: number) {
-    if (point.visible) {
-      const op = connected ? 'lineTo' : 'moveTo';
-      track[op](point.x, point.y);
-      if (t <= head) {
-        traveled[op](point.x, point.y);
+  const samples = routeVertices(route);
+  const screen = (p: GroundPoint) => project(p, frame.camera, w, h, p.altitude);
+  let prior: ScreenPoint | undefined;
+  const visit = (pt: ScreenPoint, t: number) => {
+    if (prior?.visible && pt.visible) {
+      const segment = clipSegment(prior, pt, w, h);
+      if (segment) {
+        append(segment, t);
       }
     }
-    connected = point.visible;
-  }
-  for (let i = 0; i <= ROUTE_SEGMENTS; i++) {
+    prior = pt;
+  };
+  const split = Math.ceil(head * ROUTE_SEGMENTS);
+  for (let i = 0; i <= limit; i++) {
     const t = i / ROUTE_SEGMENTS;
-    if (i === insertBefore) {
-      // At city scale a single globe segment can extend behind the camera.
-      // Clip it to the visible side before drawing the line to the aircraft.
-      if (!connected && tip.visible && i > 0) {
+    if (i === split) {
+      const tip = screen(routePoint(route, head));
+      if (prior && !prior.visible && tip.visible) {
         let hidden = (i - 1) / ROUTE_SEGMENTS,
           visible = head;
         let edge = tip;
         for (let j = 0; j < 8; j++) {
-          const mid = (hidden + visible) / 2;
-          const point = projectAt(mid);
+          const mid = (hidden + visible) / 2,
+            point = screen(routePoint(route, mid));
           if (point.visible) {
             visible = mid;
             edge = point;
@@ -196,14 +277,90 @@ export function traceRoute(
             hidden = mid;
           }
         }
-        append(edge, visible);
+        visit(edge, visible);
       }
-      append(tip, head);
+      visit(tip, head);
     }
     if (t !== head) {
-      append(projectAt(t), t);
+      visit(screen(samples[i]), t);
     }
   }
+}
+
+function appendStroke(path: Path2D) {
+  let lastX = NaN,
+    lastY = NaN;
+  return ({ x, y, endX, endY }: Segment) => {
+    if (x !== lastX || y !== lastY) {
+      path.moveTo(x, y);
+    }
+    path.lineTo(endX, endY);
+    lastX = endX;
+    lastY = endY;
+  };
+}
+
+export function traceRoute(
+  frame: Frame,
+  w: number,
+  h: number,
+  aircraft = projectAircraft(frame, w, h)
+) {
+  const track = new Path2D(),
+    traveled = new Path2D();
+  const plan = appendStroke(track),
+    ink = appendStroke(traveled);
+  for (const leg of frame.trail ?? []) {
+    const age = frame.seconds + leg.age;
+    if (age >= TRAIL_SECONDS) {
+      continue;
+    }
+    const pieces: Segment[] = [];
+    traceLeg(
+      leg,
+      leg.end,
+      frame,
+      w,
+      h,
+      Math.ceil(leg.end * ROUTE_SEGMENTS),
+      (piece, until) => {
+        if (until <= leg.end) {
+          pieces.push(piece);
+        }
+      }
+    );
+    const length = (s: Segment) => Math.hypot(s.endX - s.x, s.endY - s.y);
+    let erase =
+      smooth(age / TRAIL_SECONDS) *
+      pieces.reduce((total, s) => total + length(s), 0);
+    for (const piece of pieces) {
+      const size = length(piece);
+      if (erase >= size) {
+        erase -= size;
+        continue;
+      }
+      if (erase > 0) {
+        piece.x += ((piece.endX - piece.x) * erase) / size;
+        piece.y += ((piece.endY - piece.y) * erase) / size;
+        erase = 0;
+      }
+      ink(piece);
+    }
+  }
+  traceLeg(
+    frame,
+    frame.routeTravel,
+    frame,
+    w,
+    h,
+    ROUTE_SEGMENTS,
+    (piece, until) => {
+      plan(piece);
+      if (until <= frame.routeTravel) {
+        ink(piece);
+      }
+    }
+  );
   return { track, traveled, ...aircraft };
 }
 

@@ -17,6 +17,7 @@ from prepare_map import (
     geographic,
     parts,
     read_tile,
+    sample_lights,
     tile_coords,
 )
 
@@ -44,21 +45,12 @@ def prepare(region, world, cache):
                         )
             water.paste(patch, ((x - x0) * TILE, (y - y0) * TILE))
     # Each row of the equirectangular source is remapped into the tile's Mercator UV.
-    xs = np.linspace(x0, x0 + SPAN, SIZE, endpoint=False)
-    ys = np.linspace(y0, y0 + SPAN, SIZE, endpoint=False)
-    latitudes = np.arctan(np.sinh(np.pi * (1 - 2 * ys / 2**zoom)))
-    rows = np.clip(
-        ((0.5 - latitudes / np.pi) * world.height).astype(int), 0, world.height - 1
-    )
-    cols = np.clip((xs / 2**zoom * world.width).astype(int), 0, world.width - 1)
-    crop = world.crop(
-        (int(cols.min()), int(rows.min()), int(cols.max()) + 1, int(rows.max()) + 1)
-    )
-    sat = (
-        np.asarray(crop)[
-            rows[:, None] - rows.min(), cols[None, :] - cols.min(), :3
-        ].astype("float32")
-        / 255
+    texels = (np.arange(SIZE) + 0.5) * SPAN / SIZE
+    xs = (x0 + texels) / 2**zoom
+    ys = (y0 + texels) / 2**zoom
+    latitudes = np.arctan(np.sinh(np.pi * (1 - 2 * ys)))
+    sat = sample_lights(
+        world, xs * world.width - 0.5, (0.5 - latitudes / np.pi) * world.height - 0.5
     )
     sea = np.asarray(water).astype("float32")[:, :, None] / 255
     soft = (

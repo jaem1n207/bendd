@@ -39,7 +39,7 @@ python scripts/travel-atlas/prepare_energy.py --city-cache /tmp/travel-atlas-til
 python scripts/travel-atlas/arrival_still.py
 ```
 
-중간 고도에서는 [유럽](europe-coasts.webp), [일본](japan-coasts.webp), [말레이반도 주변](malaya-coasts.webp)의 해안과 야간 관측 영상을 합성합니다. 세 영역의 시작 XYZ 타일은 각각 5/14/9, 6/54/23, 6/48/30입니다. 저배율 수역은 OpenFreeMap이 배포한 일반화된 해안입니다. 아래 3 km NASA JPEG를 내려받은 뒤 `python scripts/travel-atlas/continental.py BlackMarble_2016_3km.jpg --cache /tmp/travel-atlas-tiles`로 재생성합니다.
+중간 고도에서는 [유럽](europe-coasts.webp), [일본](japan-coasts.webp), [말레이반도 주변](malaya-coasts.webp)의 해안과 야간 관측 영상을 합성합니다. 세 영역의 시작 XYZ 타일은 각각 5/14/9, 6/54/23, 6/48/30입니다. 저배율 수역은 OpenFreeMap이 배포한 일반화된 해안입니다. 광역 지도의 각 픽셀 중심을 NASA 원본에 투영하고 이웃한 네 픽셀의 밝기를 거리에 따라 보간합니다. 아래 3 km NASA JPEG를 내려받은 뒤 `python scripts/travel-atlas/continental.py BlackMarble_2016_3km.jpg --cache /tmp/travel-atlas-tiles`로 재생성합니다.
 
 ## 고고도 지구 영상
 

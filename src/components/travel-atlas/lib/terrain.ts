@@ -87,7 +87,8 @@ void main(){
   }
   if(local>2.5){
     alpha*=1.-smoothstep(1900.,4200.,distanceKm);
-    float macro=smoothstep(28.,245.,distanceKm);
+    // Ease the satellite exposure in after the city streets have receded.
+    float macro=smoothstep(60.,310.,distanceKm);
     color=mix(vec3(.018,.033,.056)+min(color,vec3(.4))*.23,color,macro);
     gl_FragColor=vec4(mix(color,vec3(.115,.19,.29),haze*.56),alpha);
     return;
@@ -174,18 +175,22 @@ async function loadBitmap(url: string, signal: AbortSignal) {
   return createImageBitmap(blob, { colorSpaceConversion: 'none' });
 }
 
+const MAX_UPLOAD_TEXELS = 512 * 1024;
+
 function createUploader(gl: GL) {
   const ext = gl.getExtension('EXT_texture_filter_anisotropic');
   const anisotropy = ext
     ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
     : 1;
-  return (bitmap: ImageBitmap) => {
-    const id = gl.createTexture();
-    if (!id) {
+  function allocate() {
+    const texture = gl.createTexture();
+    if (!texture) {
       throw new Error('Texture allocation failed');
     }
-    gl.bindTexture(gl.TEXTURE_2D, id);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    return texture;
+  }
+  function finish() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(
@@ -201,8 +206,68 @@ function createUploader(gl: GL) {
         anisotropy
       );
     }
-    return id;
-  };
+  }
+  function upload(bitmap: ImageBitmap) {
+    const texture = allocate();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    finish();
+    return texture;
+  }
+  async function uploadCity(bitmap: ImageBitmap, signal: AbortSignal) {
+    const rows = Math.max(1, Math.floor(MAX_UPLOAD_TEXELS / bitmap.width));
+    if (rows >= bitmap.height) {
+      return upload(bitmap);
+    }
+    const texture = allocate();
+    try {
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        bitmap.width,
+        bitmap.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null
+      );
+      for (let y = 0; y < bitmap.height; y += rows) {
+        if (y > 0) {
+          await nextUploadFrame();
+        }
+        signal.throwIfAborted();
+        const strip = await createImageBitmap(
+          bitmap,
+          0,
+          y,
+          bitmap.width,
+          Math.min(rows, bitmap.height - y)
+        );
+        try {
+          signal.throwIfAborted();
+          // Terrain and the cloud pass also bind textures between slices.
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            0,
+            0,
+            y,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            strip
+          );
+        } finally {
+          strip.close();
+        }
+      }
+      finish();
+      return texture;
+    } catch (error) {
+      gl.deleteTexture(texture);
+      throw error;
+    }
+  }
+  return { upload, uploadCity };
 }
 
 async function nextUploadFrame() {
@@ -233,7 +298,7 @@ export function createTerrain(canvas: HTMLCanvasElement) {
     throw new Error('WebGL unavailable');
   }
   const gl = context;
-  const upload = createUploader(gl);
+  const { upload, uploadCity } = createUploader(gl);
   const p = linkProgram(gl, VERTEX, FRAGMENT);
   const sky = createNightSky(gl);
   const uniforms = Object.fromEntries(
@@ -464,7 +529,8 @@ export function createTerrain(canvas: HTMLCanvasElement) {
             await nextUploadFrame();
           }
           signal.throwIfAborted();
-          pending.push(upload(bitmap));
+          pending.push(await uploadCity(bitmap, signal));
+          signal.throwIfAborted();
         }
         const [ground, streets, district, coastTexture] = pending;
         const [z, x, y, span] = sheet.tile;

@@ -10,6 +10,7 @@ import {
   eyeAtX,
   EARTH_KM,
   FlightMode,
+  flightStep,
   makeFlight,
   project,
   retargetFlight,
@@ -23,14 +24,130 @@ import {
 
 const barcelona = cityCamera('barcelona');
 class CapturedPath {
+  lines: number[][] = [];
   lastLine?: number[];
-  moveTo() {}
+  private x = 0;
+  private y = 0;
+  length = 0;
+  moveTo(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+  }
   lineTo(x: number, y: number) {
+    this.length += Math.hypot(x - this.x, y - this.y);
+    this.moveTo(x, y);
     this.lastLine = [x, y];
+    this.lines.push(this.lastLine);
   }
 }
 
 describe('Travel Atlas 비행', () => {
+  it('오사카 최종 접근에서 지도의 회전 속도가 초당 105도를 넘지 않는다', () => {
+    const flight = makeFlight(
+      FlightMode.Transfer,
+      cityCamera('tokyo'),
+      cityCamera('osaka')
+    );
+    const bearing = (t: number) => sampleFlight(flight, t).camera.bearing;
+    let fastest = 0;
+    for (let t = flight.duration * 0.5; t < flight.duration; t += 1 / 120) {
+      const delta = ((bearing(t + 1 / 120) - bearing(t) + 540) % 360) - 180;
+      fastest = Math.max(fastest, Math.abs(delta) * 120);
+    }
+    expect(fastest).toBeLessThan(105);
+  });
+
+  it('첫 후방 구도에서 고도를 흔들지 않고 횡방향 추적이 하강까지 이어진다', () => {
+    const flight = makeFlight(FlightMode.Wake, barcelona, barcelona);
+    for (const [w, h] of [
+      [1280, 800],
+      [390, 844],
+    ]) {
+      const points = [4.32, 5, 5.58, 6.22].map(t => {
+        const f = sampleFlight(flight, t),
+          head = routePoint(f, f.routeTravel);
+        return project(head, f.camera, w, h, head.altitude);
+      });
+      expect(points[0].x - points[3].x).toBeGreaterThan(w * 0.015);
+      expect(points.slice(1).every((p, i) => p.x < points[i].x)).toBe(true);
+      expect(Math.abs(points[0].y - points[3].y)).toBeLessThan(1);
+    }
+  });
+
+  it('재선택 첫 프레임에서 이전 실선의 정점이 이어지고 연속 선회에도 되살아나지 않는다', () => {
+    vi.stubGlobal('Path2D', CapturedPath);
+    try {
+      const trip = makeFlight(
+        FlightMode.Transfer,
+        barcelona,
+        cityCamera('singapore')
+      );
+      const at = trip.duration * 0.75;
+      const lines = (f: ReturnType<typeof sampleFlight>) => {
+        const path = traceRoute(f, 1280, 800).traveled;
+        if (!(path instanceof CapturedPath)) {
+          throw new Error('missing route');
+        }
+        return path;
+      };
+      const redirects = retargetFlight(trip, at, cityCamera('london'));
+      const again = retargetFlight(redirects, 0.14, cityCamera('tokyo'));
+      for (const [before, after] of [
+        [sampleFlight(trip, at), sampleFlight(redirects, 0)],
+        [sampleFlight(redirects, 0.14), sampleFlight(again, 0)],
+      ]) {
+        const a = lines(before),
+          b = lines(after);
+        expect(a.length).toBeGreaterThan(80);
+        expect(b.length).toBeCloseTo(a.length, 1);
+        const visible = a.lines.filter(
+          ([x, y]) => x >= 0 && x <= 1280 && y >= 0 && y <= 800
+        );
+        for (const [x, y] of visible) {
+          expect(b.lines.some(([u, v]) => Math.hypot(u - x, v - y) < 0.2)).toBe(
+            true
+          );
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('이전 항적은 화면에 보이는 길이만큼 끝에서 걷히고 새 항적은 보존된다', () => {
+    vi.stubGlobal('Path2D', CapturedPath);
+    try {
+      const trip = makeFlight(
+        FlightMode.Transfer,
+        barcelona,
+        cityCamera('singapore')
+      );
+      const next = retargetFlight(trip, 5.87, cityCamera('london'));
+      for (const [age, ratio] of [
+        [0, 1],
+        [0.425, 0.5],
+        [0.85, 0],
+        [1, 0],
+      ]) {
+        const frame = sampleFlight(next, 0);
+        const path = traceRoute({ ...frame, seconds: age }, 1280, 800).traveled;
+        const full = traceRoute(frame, 1280, 800).traveled;
+        if (!(path instanceof CapturedPath && full instanceof CapturedPath)) {
+          throw new Error('missing route');
+        }
+        expect(path.length).toBeCloseTo(full.length * ratio, 3);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('긴 프레임 한 번에 접근 장면을 건너뛰지 않고 정상 주사율에서는 실시간으로 간다', () => {
+    for (const seconds of [1 / 120, 1 / 60, 1 / 30]) {
+      expect(flightStep(seconds)).toBeCloseTo(seconds, 8);
+    }
+    expect(flightStep(2.45)).toBeLessThanOrEqual(0.05);
+  });
   it('구름층 안에서 연속으로 항로를 바꿔도 통과하던 구름은 전진하며 걷힌다', () => {
     const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
     const crossing = sampleFlight(wake, 6.52);
@@ -208,7 +325,9 @@ describe('Travel Atlas 비행', () => {
         }
         previous = p.x / w;
       }
-      expect(previous).toBeCloseTo(0.5, 2);
+      // The rear view retains a small shoulder offset until the descent.
+      expect(previous).toBeGreaterThanOrEqual(0.5);
+      expect(previous).toBeLessThan(0.54);
     }
   });
   it('눈을 뜨는 도중 목적지를 바꿔도 현재 화면 속 기체가 그대로 선회한다', () => {
@@ -253,7 +372,14 @@ describe('Travel Atlas 비행', () => {
           1440,
           900
         );
-        expect(Math.abs(lateCruise.heading + Math.PI / 2)).toBeLessThan(0.18);
+        if (from === barcelona) {
+          expect(Math.abs(lateCruise.heading + Math.PI / 2)).toBeLessThan(0.18);
+        } else {
+          // Honshu's westbound arrival begins aligning just after peak cruise.
+          expect(Math.abs(lateCruise.heading - heading)).toBeLessThan(
+            Math.PI / 2
+          );
+        }
         expect(tip.y / 900).toBeGreaterThan(0.56);
         expect(cruise.planeSize).toBeGreaterThan(180);
         expect(cruise.follow).toBe(1);

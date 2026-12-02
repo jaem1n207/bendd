@@ -32,6 +32,7 @@ export interface Flight {
   levelTime?: number;
   diversion?: Diversion;
   wakeAt?: number;
+  trail?: TrailLeg[];
 }
 
 interface Diversion {
@@ -69,13 +70,25 @@ interface TurnArc {
   course: number;
 }
 
-interface RouteGeometry {
+export interface RouteGeometry {
   origin: Position;
   target: Position;
   arc: number;
   entryAltitude?: number;
   turn?: TurnArc;
   diversion?: Diversion;
+}
+
+interface TrailLeg extends RouteGeometry {
+  opacity: number;
+  end: number;
+  age: number;
+}
+
+export const TRAIL_SECONDS = 0.85;
+const MAX_FRAME_SECONDS = 1 / 20;
+export function flightStep(seconds: number) {
+  return Math.min(seconds, MAX_FRAME_SECONDS);
 }
 
 export const EARTH_KM = 6371;
@@ -144,7 +157,9 @@ const PASS_PAN: readonly FlightKnot[] = [
   [0.27, -0.035, 1.52],
   [PASS_END, 0.196, 0.39],
   [0.86, 0.245, 0],
-  [WAKE_CHASE_AT, 0, 0],
+  [WAKE_CHASE_AT, 0.034, -0.032],
+  [DESCENT_AT, 0.0075, -0.012],
+  [6.8, 0, 0],
 ];
 const COAST_DEPARTURE: readonly FlightKnot[] = [
   [0, 0.004, 0.018],
@@ -290,6 +305,23 @@ export function retargetFlight(
   const next = makeFlight(FlightMode.Transfer, from, to);
   if (at >= flight.duration) {
     return next;
+  }
+  // Detached route geometry lets rapid diversions keep only still-visible legs.
+  next.trail = flight.trail
+    ?.map(leg => ({ ...leg, age: leg.age + at }))
+    .filter(leg => leg.age < TRAIL_SECONDS);
+  if (current.route > 0.005 && current.routeTravel > 0) {
+    (next.trail ??= []).push({
+      origin: current.origin,
+      target: current.target,
+      arc: current.arc,
+      entryAltitude: current.entryAltitude,
+      turn: current.turn,
+      diversion: current.diversion,
+      opacity: current.route,
+      end: current.routeTravel,
+      age: 0,
+    });
   }
   if (current.clarity < 1) {
     next.wakeAt = (flight.wakeAt ?? 0) + at;
@@ -651,6 +683,31 @@ function wakeBearing(
   return turnTowards(reference, courseAt(head, behind) + 180, 1);
 }
 
+// Wide turns start after rear-view cruise. Integrated smoothstep ramps leave
+// most of the alignment at a steady speed, including during the optical zoom.
+const MAX_MAP_YAW = 100;
+function mapAlignment(p: number, duration: number, alignment: number) {
+  if (1.5 * alignment <= MAX_MAP_YAW * duration * (0.88 - RETURN_BEARING_AT)) {
+    return smooth(segment(p, RETURN_BEARING_AT, 0.88));
+  }
+  const ramp = 0.12;
+  const alignSeconds = alignment / (MAX_MAP_YAW * (1 - ramp));
+  const alignEnd = Math.max(
+    0.88,
+    Math.min(0.9, 0.52 + alignSeconds / duration)
+  );
+  const alignStart = Math.max(
+    0.52,
+    Math.min(RETURN_BEARING_AT, alignEnd - alignSeconds / duration)
+  );
+  const t = segment(p, alignStart, alignEnd);
+  const edge = Math.min(t, 1 - t);
+  const u = edge / ramp;
+  const sweptFraction =
+    (edge < ramp ? ramp * u ** 3 * (1 - u / 2) : edge - ramp / 2) / (1 - ramp);
+  return t < 0.5 ? sweptFraction : 1 - sweptFraction;
+}
+
 function chaseTurn(
   flight: Flight,
   path: RouteGeometry,
@@ -693,18 +750,20 @@ function chaseTurn(
   );
   const offset = PAN_SPAN * Math.tanh((nose - sightline) / 28);
   const pan = diversion ? yaw : smooth(segment(p, 0.025, 0.24));
-  const release = smooth(segment(p, RETURN_BEARING_AT, 0.88));
+
   const finalCourse = turnTowards(
     start + (turn?.sweep ?? 0),
     courseAt(to, turn?.exit ?? path.origin) + 180,
     1
   );
+  const arrivalBearing = turnTowards(finalCourse, to.bearing, 1);
+  const release = mapAlignment(
+    p,
+    duration,
+    Math.abs(arrivalBearing - finalCourse)
+  );
   return {
-    bearing: mix(
-      mix(departure.bearing, aft, yaw),
-      turnTowards(finalCourse, to.bearing, 1),
-      release
-    ),
+    bearing: mix(mix(departure.bearing, aft, yaw), arrivalBearing, release),
     lateral: mix(mix(departure.lateral, offset, pan), to.lateral, release),
     panX: mix(departure.panX, 0, yaw),
   };
@@ -902,7 +961,11 @@ export function sampleFlight(
       ...chaseTurn(flight, path, head, departure, seconds),
     };
     route =
-      mix(diversion?.trail ?? 0, 1, smooth(segment(p, 0.018, 0.095))) *
+      mix(
+        diversion?.trail ?? flight.trail?.at(-1)?.opacity ?? 0,
+        1,
+        smooth(segment(p, 0.018, 0.095))
+      ) *
       (1 - smooth(segment(p, airtime, 0.907)));
     plane =
       mix(diversion?.plane ?? 0, 1, smooth(segment(p, 0.025, 0.12))) *
@@ -969,6 +1032,8 @@ export function sampleFlight(
     photos,
     route,
     routeTravel,
+    trail: flight.trail,
+    seconds,
     origin,
     target: to,
     arc,

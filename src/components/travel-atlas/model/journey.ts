@@ -13,6 +13,7 @@ import {
   DESCENT_AT,
   IGNITION_AT,
   FlightMode,
+  flightStep,
   makeFlight,
   project,
   retargetFlight,
@@ -500,7 +501,7 @@ export function createJourney(
     raf = 0;
     const limit = playbackLimit();
     if (previous !== undefined) {
-      const dt = (now - previous) / 1000;
+      const dt = flightStep((now - previous) / 1000);
       elapsed = Math.min(limit, elapsed + dt);
       const response = 1 - Math.exp(-9 * dt);
       look.x += (pointer.x - look.x) * response;

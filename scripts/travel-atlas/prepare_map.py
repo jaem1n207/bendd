@@ -266,6 +266,23 @@ def night_map(terrain, roads, distances):
     return Image.fromarray(np.clip(base + texture, 0, 255).astype("uint8")), controls
 
 
+def sample_lights(world, xs, ys):
+    """Sample fractional source pixel centres without decoding the full globe to floats."""
+    x = np.clip(xs, 0, world.width - 1)
+    y = np.clip(ys, 0, world.height - 1)
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    left, top = ix.min(), iy.min()
+    right, bottom = min(ix.max() + 2, world.width), min(iy.max() + 2, world.height)
+    crop = np.asarray(world.crop((left, top, right, bottom)).convert("RGB"))
+    u = (x - ix).astype("float32")[None, :, None]
+    v = (y - iy).astype("float32")[:, None, None]
+    a, b = ix - left, iy[:, None] - top
+    c, d = np.minimum(a + 1, crop.shape[1] - 1), np.minimum(b + 1, crop.shape[0] - 1)
+    upper = crop[b, a] * (1 - u) + crop[b, c] * u
+    lower = crop[d, a] * (1 - u) + crop[d, c] * u
+    return (upper * (1 - v) + lower * v) / 255
+
+
 def region_sheet(city, cache, *, coast=False):
     # The opening sheet spans the entire coastal flight. City sheets resolve
     # the neighbourhood beyond the detailed streets at the top of the landing shot.
@@ -307,15 +324,7 @@ def region_sheet(city, cache, *, coast=False):
         lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * ny / (2**zoom)))))
         gx = (nx + 180) / 360 * world.width - 0.5
         gy = np.clip((90 - lat) / 180 * world.height - 0.5, 0, world.height - 2)
-        ix, iy = np.floor(gx).astype(int), np.floor(gy).astype(int)
-        u, v = (gx - ix)[None, :, None], (gy - iy)[:, None, None]
-        samples = np.asarray(world, dtype=np.float32)
-        near = samples[iy[:, None], ix] * (1 - u) + samples[iy[:, None], ix + 1] * u
-        far = (
-            samples[iy[:, None] + 1, ix] * (1 - u)
-            + samples[iy[:, None] + 1, ix + 1] * u
-        )
-        light = near * (1 - v) + far * v
+        light = sample_lights(world, gx, gy) * 255
         base += np.maximum(0, light - np.array([18.0, 23.0, 29.0])) * np.array(
             [0.76, 0.57, 0.38]
         )
