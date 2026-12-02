@@ -377,10 +377,6 @@ export function TravelAtlas() {
         )}
       </section>
       <aside className={styles.credit} aria-label="지도 출처">
-        <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
-          OpenFreeMap
-        </a>{' '}
-        ·{' '}
         <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
           © OpenMapTiles
         </a>{' '}
@@ -391,14 +387,6 @@ export function TravelAtlas() {
           rel="noreferrer"
         >
           © OpenStreetMap contributors
-        </a>{' '}
-        ·{' '}
-        <a
-          href="/travel-atlas/maps/SOURCES.md"
-          target="_blank"
-          rel="noreferrer"
-        >
-          지도 자료
         </a>
       </aside>
       <div className={styles.studio} aria-label="장면 검수">
