@@ -22,6 +22,11 @@ import {
   type Frame,
 } from '@/components/travel-atlas/lib/flight';
 import type { createTerrain } from '@/components/travel-atlas/lib/terrain';
+import {
+  ATLAS_SESSION_KEY,
+  REDUCED_MOTION,
+  readAtlasEntry,
+} from '@/components/travel-atlas/model/entry';
 import openingSheet from '@/components/travel-atlas/model/opening.json';
 import {
   cities,
@@ -42,8 +47,6 @@ export enum CityAction {
   OpenAlbum,
 }
 
-const SESSION_KEY = 'travel-atlas-wake';
-const REDUCE = '(prefers-reduced-motion: reduce)';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const FLAP_TURNS = 4;
 const MAX_DPR = 1.6;
@@ -90,7 +93,7 @@ export function createJourney(
     '[data-current-toggle]'
   )!;
   const debugDot = root.querySelector<HTMLElement>('[data-crosshair]')!;
-  const reduced = matchMedia(REDUCE);
+  const reduced = matchMedia(REDUCED_MOTION);
   const audio = createCabinAudio();
   const life = new AbortController();
   let request = new AbortController();
@@ -110,22 +113,14 @@ export function createJourney(
   let previousUI: Frame | undefined;
   let id: CityId = FIRST_CITY;
   let originCode = '';
-  let seen = false;
-  try {
-    seen = sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    /* Storage is optional. */
-  }
+  const entry = readAtlasEntry();
   const params = new URLSearchParams(location.search);
   let lights = openingLights(params);
   let currentRequest: AbortController | undefined;
   let currentReady = false;
-  const studio =
-    params.get('studio') === '1' &&
-    (process.env.NODE_ENV === 'development' ||
-      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname));
+  const studio = entry.studio;
   let flight = makeFlight(
-    (seen && !studio) || reduced.matches ? FlightMode.Arrived : FlightMode.Wake,
+    entry.arrived ? FlightMode.Arrived : FlightMode.Wake,
     cityCamera(id),
     cityCamera(id)
   );
@@ -837,11 +832,11 @@ export function createJourney(
       return;
     }
     try {
-      sessionStorage.setItem(SESSION_KEY, '1');
+      sessionStorage.setItem(ATLAS_SESSION_KEY, '1');
     } catch {
       /* Storage is optional. */
     }
-    if (reduced.matches) {
+    if (flight.mode === FlightMode.Arrived) {
       booted = true;
       root.dataset.booted = 'true';
       paint();

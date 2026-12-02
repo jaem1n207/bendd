@@ -16,7 +16,7 @@
   --black: 220 20% 2%;
   --mono: var(--font-mono), ui-monospace, monospace;
   --edge: clamp(18px, 3.3vw, 56px);
-  --anchor: 55%;
+  --anchor: 55cqh;
   --hit-size: 46px;
   --press-ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   position: relative;
@@ -47,12 +47,6 @@
 .atlas[data-port='osaka'] {
   --port-ink: 25 67% 31%;
   --port-wash: 40 54% 86%;
-}
-
-:global(html):has(.atlas) {
-  scrollbar-gutter: auto;
-  scrollbar-width: none;
-  color-scheme: dark;
 }
 
 :global(body):has(.atlas) :global(footer[aria-labelledby='footer-navigation']),
@@ -173,6 +167,7 @@
   text-shadow: 0 1px 9px hsl(var(--black) / 0.65);
 }
 .controls {
+  position: relative;
   gap: 9px;
 }
 .controls button,
@@ -199,6 +194,9 @@
   }
 }
 .skip {
+  position: absolute;
+  right: calc(100% + 8px);
+  white-space: nowrap;
   padding: 0 15px;
   font: 12px var(--mono);
 }
@@ -742,7 +740,7 @@ button.boardFace {
   text-transform: uppercase;
   color: hsl(var(--cream));
 }
-.status i {
+.status > i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -789,6 +787,7 @@ button.boardFace {
   margin: 0 9px;
 }
 .destinations button {
+  font-weight: 650;
   border-radius: 7px;
   cursor: pointer;
   color: hsl(var(--cream));
@@ -805,7 +804,6 @@ button.boardFace {
 .destinations button[data-selected='true'] {
   color: hsl(var(--ink));
   background: hsl(var(--cream));
-  font-weight: 650;
 }
 .japan {
   position: relative;
@@ -903,6 +901,7 @@ button.boardFace {
 @media (max-width: 850px) {
   .deck {
     grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(44px, auto) auto;
     row-gap: 12px;
   }
   .destinations {
@@ -926,7 +925,7 @@ button.boardFace {
 }
 @media (max-width: 619px) and (orientation: portrait) {
   .atlas {
-    --anchor: 48.5%;
+    --anchor: 48.5cqh;
     min-height: 570px;
   }
   .still {
@@ -1102,4 +1101,76 @@ button.boardFace {
   inset: 0 0 -100%;
   display: grid;
   place-items: center;
+}
+
+/* 첫 페인트와 하이드레이션은 같은 탭의 도착 구도를 사용한다. */
+.flightLabel,
+.arrivalLabel {
+  font-weight: inherit;
+}
+.flightSeparator,
+i.arrivalLabel {
+  font-style: normal;
+}
+.arrivalLabel,
+.albumButton[data-preview] {
+  display: none;
+}
+.coords[data-visible='false'] {
+  visibility: hidden;
+}
+.status {
+  display: grid;
+  grid-template-columns: 5px max-content max-content;
+  justify-content: start;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.status::before,
+.status > b {
+  grid-area: 1 / 2;
+}
+.status::before {
+  content: 'Night flight' / '';
+  visibility: hidden;
+}
+.status > i {
+  grid-area: 1 / 1;
+}
+.status > span {
+  display: inline-grid;
+  grid-template-columns: 1.65em 3.5em;
+  grid-area: 1 / 3;
+}
+.atlas[data-entry='arrived']:not([data-mode]) {
+  .skip,
+  .flightLabel,
+  .flightSeparator,
+  .printCount {
+    display: none;
+  }
+  .arrivalLabel {
+    display: inline;
+  }
+  .albumButton[data-preview] {
+    display: inline-flex;
+  }
+  .coords {
+    visibility: visible;
+  }
+  .anchor {
+    transform: translate(50cqw, var(--anchor));
+  }
+  .marker,
+  .board,
+  .print {
+    opacity: 1;
+  }
+  .print {
+    --lift: 0;
+  }
+  .still {
+    visibility: visible;
+    background-image: var(--still-image);
+  }
 }

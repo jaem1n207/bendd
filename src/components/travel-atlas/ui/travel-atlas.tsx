@@ -35,6 +35,7 @@ import {
   createJourney,
   SoundPreference,
 } from '@/components/travel-atlas/model/journey';
+import { ATLAS_ENTRY_SCRIPT } from '@/components/travel-atlas/model/entry';
 import { ArrivalBoard } from '@/components/travel-atlas/ui/arrival-board';
 import { PhotoViewer } from '@/components/travel-atlas/ui/photo-viewer';
 import styles from '@/components/travel-atlas/ui/atlas.module.css';
@@ -153,9 +154,11 @@ export function TravelAtlas() {
     <main
       ref={root}
       className={styles.atlas}
+      suppressHydrationWarning
       data-port={id}
       aria-labelledby="atlas-title"
     >
+      <script dangerouslySetInnerHTML={{ __html: ATLAS_ENTRY_SCRIPT }} />
       <h1 id="atlas-title" className="sr-only">
         Travel Atlas
       </h1>
@@ -290,12 +293,16 @@ export function TravelAtlas() {
         <div className={styles.readout}>
           <span className={styles.status}>
             <i />
-            {status}{' '}
+            <b className={styles.flightLabel}>{status}</b>
+            {!mounted && <b className={styles.arrivalLabel}>Arrived</b>}
             <span>
-              {arrived ? '/' : '→'} {city.code}
+              <i className={styles.flightSeparator}>{arrived ? '/' : '→'}</i>
+              {!mounted && <i className={styles.arrivalLabel}>/</i>} {city.code}
             </span>
           </span>
-          {arrived && <span className={styles.coords}>{coordinates(id)}</span>}
+          <span className={styles.coords} data-visible={arrived}>
+            {coordinates(id)}
+          </span>
         </div>
         <nav
           className={styles.destinations}
@@ -352,7 +359,7 @@ export function TravelAtlas() {
             Enter 비행 · Shift + Enter 바로 도착
           </span>
         </nav>
-        {arrived && prints.length > 0 ? (
+        {(arrived || !mounted) && prints.length > 0 && (
           <button
             className={styles.albumButton}
             type="button"
@@ -364,12 +371,14 @@ export function TravelAtlas() {
                 input: event.detail > 0 ? 'pointer' : 'keyboard',
               })
             }
+            data-preview={!mounted || undefined}
           >
             {prints.some(p => p.demo) ? '데모 사진첩' : '여행 사진첩'}
             <span>{String(prints.length).padStart(2, '0')}</span>
             <ArrowUpRight size={15} />
           </button>
-        ) : (
+        )}
+        {!arrived && (
           <div className={styles.printCount}>
             {prints.some(p => p.demo) ? 'Demo photos' : 'Travel photos'}{' '}
             <span>× {String(prints.length).padStart(2, '0')}</span>

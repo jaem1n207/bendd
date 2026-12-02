@@ -52,7 +52,7 @@ code-ui는 이전에 큰 content 파일을 공유하던 컴포넌트용 추가 s
 
 홈은 **198,240 → 158,636 B (19.98% 감소)**다. 아래쪽 lazy section까지 스크롤해도 이 측정값은 같다. 본문 일반 페이지는 2,266,540 → 1,886,612 B (16.76% 감소), box drawing을 쓰는 두 페이지는 symbols 2,904 B를 추가로 받는다.
 
-이전 홈은 Home/Gaegu/serif/dots 4개를 preload했다. 후보 홈은 UI·mono-400 core와 Home/notes/serif/dots 단일 파일 6개를 preload한다. 비홈에서는 새로 추가한 preload가 FCP를 지연시켜 제거했다. core/extended는 CSS와 unicode-range가 필요한 시점에 요청한다. 따라서 원래의 모든 core preload 요구에서 벗어난 예외이며, 초기 font discovery를 앞당기는 장점은 포기했다. font-display와 fallback은 보존했다. Next.js의 홈 prefetch가 장식 preload를 다른 페이지에 주입하던 문제도 FontPreloads의 pathname 경계로 차단했다. **extended/symbols preload는 없다.** 페이지별 URL은 [verification.json](font-optimization/verification.json), 시간과 비용은 [로딩 성능 보고서](font-performance.md)에 있다.
+이전 홈은 Home/Gaegu/serif/dots 4개를 preload했다. 후보 홈은 UI·mono-400 core와 Home/notes/serif/dots 단일 파일 6개를 preload한다. 비홈에서는 새로 추가한 preload가 FCP를 지연시켜 제거했다. core/extended는 CSS와 unicode-range가 필요한 시점에 요청한다. 따라서 원래의 모든 core preload 요구에서 벗어난 예외이며, 초기 font discovery를 앞당기는 장점은 포기했다. 이 최적화 당시의 표시 정책은 아래의 현재 정책으로 갱신했다. Next.js의 홈 prefetch가 장식 preload를 다른 페이지에 주입하던 문제도 FontPreloads의 pathname 경계로 차단했다. **extended/symbols preload는 없다.** 페이지별 URL은 [verification.json](font-optimization/verification.json), 시간과 비용은 [로딩 성능 보고서](font-performance.md)에 있다.
 
 16개 fresh-context probe에서 ASCII는 core만, 확장 문자는 해당 extended만 추가로, box drawing은 symbols만 추가로 요청했다. 한국어 본문은 content extended, 홈은 Home extended가 필요하다. Shuffle 데모가 생성하는 한글 11,172자를 content에 보존하므로 홈에서 데모를 실행하면 content extended도 필요할 수 있다. idle precache·CSS embedding은 적용하지 않았다.
 
@@ -65,7 +65,7 @@ code-ui는 이전에 큰 content 파일을 공유하던 컴포넌트용 추가 s
 - core에는 ASCII·흔한 곡선 따옴표/대시/말줄임표/U+2010을 둔다. 새 sans core에는 결합 문자를 인코딩하지 않아 브라우저의 악센트 분해 경로가 달라지지 않게 한다. extended에는 shaping helper를 보존한다. 양쪽 face가 fallback보다 먼저 선언된다.
 - U+2010이 없던 기존 UI/Home/mono face의 ASCII 하이픈 대체 동작은 명시적인 cmap alias로 보존한다. 각 선언의 unicode-range는 실제 cmap에 포함되는 문자만 광고한다. Fira의 원래 cmap shaping helper 중 Google CSS가 가리던 문자는 계속 가린다.
 - 수정한 Pretendard/Gaegu/Noto/Doto 내부 family·PostScript 이름은 Bendd 이름으로 바꾼다. 원래 저작권·OFL은 보존하고 hashed license 파일도 배포한다. Fira는 RFN이 없고 원본 shaping 데이터를 유지한다.
-- font-display: sans/UI swap, mono/Home/notes/serif/dots block 및 기존 Arial metric adjustment/system fallback 순서를 유지한다. build/dev는 생성기를 호출하지 않는다.
+- 모든 파일에 `font-display: optional`을 사용한다. 첫 페인트에 준비된 글꼴을 그 방문에서 유지해 늦은 교체로 인한 줄바꿈을 방지한다. 기존 Arial 보정값과 시스템 글꼴 순서를 유지한다. build/dev는 생성기를 호출하지 않는다.
 
 ## 화면 보존 때문에 제외한 최적화와 비용
 

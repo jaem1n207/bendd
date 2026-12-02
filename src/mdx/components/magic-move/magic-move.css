@@ -45,3 +45,8 @@
   height: auto !important;
   width: auto !important;
 }
+
+/* 단계가 바뀌어도 다음 문단과 조작부는 같은 위치를 유지한다. */
+[data-step-motion] .shiki-magic-move-container {
+  min-block-size: calc(var(--snippet-lines) * 1lh + 1.5rem);
+}
