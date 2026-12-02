@@ -1,5 +1,6 @@
 import { FontPreloads } from '@/app/fonts/font-preloads';
 import {
+  ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
   CornerDownLeft,
@@ -8,6 +9,7 @@ import {
   GitPullRequest,
   Layers3,
   NotebookPen,
+  PlaneTakeoff,
   type LucideIcon,
 } from 'lucide-react';
 import NextLink from 'next/link';
@@ -87,17 +89,27 @@ export function HomeStudio({
       <HomeMotion>
         <div className={styles.studio}>
           <div className={styles.masthead}>
-            <span className={styles.wordmark}>bendd.</span>
-            <span className={styles.profileKicker}>A PERSONAL WORKSPACE</span>
+            <div className={styles.mastheadBrand}>
+              <span className={styles.wordmark}>bendd.</span>
+              <span className={styles.profileKicker}>A PERSONAL WORKSPACE</span>
+            </div>
+            <NextLink
+              className={styles.atlasEntry}
+              href="/travel-atlas"
+              prefetch={false}
+            >
+              <span className={styles.ticketStub} aria-hidden="true">
+                <PlaneTakeoff />
+              </span>
+              <span className={styles.ticketLabel}>
+                <strong lang="en">Travel Atlas</strong>
+                <span>여행 사진첩 열기</span>
+              </span>
+              <ArrowRight aria-hidden="true" />
+            </NextLink>
           </div>
           <HomeProfile />
           <ConnectionGlobe />
-          <div className={styles.atlasEntry}>
-            <NextLink href="/travel-atlas" prefetch={false}>
-              여행 사진첩 · Travel Atlas{' '}
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </NextLink>
-          </div>
           <main id="home-content">
             <section
               className={styles.section}

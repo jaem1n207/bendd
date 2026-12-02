@@ -52,13 +52,18 @@
   color: hsl(var(--muted-foreground));
 }
 .masthead {
-  height: 60px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding-inline: var(--home-space);
   gap: 12px;
   border-bottom: 1px solid hsl(var(--border));
+}
+.mastheadBrand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
 .wordmark {
   font-size: 1.4375rem;
@@ -72,6 +77,50 @@
   line-height: 1.5;
   letter-spacing: 0.09em;
   color: hsl(var(--profile-body));
+}
+.atlasEntry {
+  --ticket-paper: 42 91% 78%;
+  --ticket-ink: 28 45% 14%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding-inline-end: 12px;
+  border: 1px solid hsl(var(--ticket-ink) / 0.24);
+  border-radius: 6px;
+  background: hsl(var(--ticket-paper));
+  color: hsl(var(--ticket-ink));
+}
+.ticketStub {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  width: 36px;
+  border-inline-end: 1px dashed hsl(var(--ticket-ink) / 0.4);
+}
+.ticketStub svg {
+  width: 19px;
+  height: 19px;
+}
+.ticketLabel {
+  display: grid;
+  padding-block: 5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ticketLabel strong {
+  font-size: 0.9375rem;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+}
+.ticketLabel > span {
+  font-size: 0.6875rem;
+}
+@media (hover: hover) {
+  .atlasEntry:hover {
+    --ticket-paper: 42 94% 71%;
+    border-color: hsl(var(--ticket-ink) / 0.55);
+  }
 }
 .linkGroup a,
 .installTrigger,
@@ -835,6 +884,13 @@
   .masthead {
     padding-inline: 20px;
   }
+  .mastheadBrand {
+    flex-direction: column;
+    gap: 0;
+  }
+  .wordmark {
+    line-height: 1.2;
+  }
   .profileKicker {
     font-size: 0.5625rem;
     letter-spacing: 0.02em;
@@ -1042,21 +1098,4 @@
   .dockStage {
     height: 208px;
   }
-}
-
-.atlasEntry {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-.atlasEntry a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  color: hsl(var(--muted-foreground));
-}
-.atlasEntry a:hover {
-  color: hsl(var(--foreground));
-  text-decoration: underline;
 }
