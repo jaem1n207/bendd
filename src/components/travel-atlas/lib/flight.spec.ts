@@ -11,6 +11,7 @@ import {
   EARTH_KM,
   FlightMode,
   flightStep,
+  frameBoarding,
   makeFlight,
   project,
   retargetFlight,
@@ -42,6 +43,28 @@ class CapturedPath {
 }
 
 describe('Travel Atlas 비행', () => {
+  it('탑승권이 닿은 화면 좌표에서 같은 여객기가 출발해 원래 선회에 합류한다', () => {
+    const direct = makeFlight(FlightMode.Wake, barcelona, barcelona);
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+      [844, 510],
+    ]) {
+      const focus = { x: width * 0.45, y: height * 0.46 };
+      const boarded = frameBoarding(direct, focus, width, height);
+      const first = sampleFlight(boarded, 0);
+      const head = routePoint(first, first.routeTravel);
+      const screen = project(head, first.camera, width, height, head.altitude);
+      expect(screen.x).toBeCloseTo(focus.x, 5);
+      expect(screen.y).toBeCloseTo(focus.y, 5);
+      const directStart = sampleFlight(direct, 0);
+      expect(first.camera.range).toBe(directStart.camera.range);
+      expect(first.camera.pitch).toBe(directStart.camera.pitch);
+      expect(first.planeSize).toBe(directStart.planeSize);
+      expect(first.camera.panX).toBeGreaterThan(directStart.camera.panX);
+      expect(sampleFlight(boarded, 0.56)).toEqual(sampleFlight(direct, 0.56));
+    }
+  });
   it('오사카 최종 접근에서 지도의 회전 속도가 초당 105도를 넘지 않는다', () => {
     const flight = makeFlight(
       FlightMode.Transfer,

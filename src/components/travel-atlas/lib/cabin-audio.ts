@@ -1,3 +1,5 @@
+import { takeBoardingAudio } from '@/components/boarding';
+
 export enum CabinCue {
   Quiet,
   Cabin,
@@ -212,6 +214,13 @@ export function createCabinAudio() {
     releaseBed(0.04);
   }
   return {
+    board(onReady: () => void) {
+      const audio = takeBoardingAudio();
+      if (audio) {
+        context = audio.context;
+        void audio.ready.then(onReady, () => {});
+      }
+    },
     unlock,
     scene,
     arrival,

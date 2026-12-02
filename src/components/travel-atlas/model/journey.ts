@@ -1,3 +1,4 @@
+import { takeBoarding } from '@/components/boarding';
 import {
   drawLights,
   type AirlinerImages,
@@ -14,6 +15,7 @@ import {
   IGNITION_AT,
   FlightMode,
   flightStep,
+  frameBoarding,
   makeFlight,
   project,
   retargetFlight,
@@ -23,7 +25,6 @@ import {
 } from '@/components/travel-atlas/lib/flight';
 import type { createTerrain } from '@/components/travel-atlas/lib/terrain';
 import {
-  ATLAS_SESSION_KEY,
   REDUCED_MOTION,
   readAtlasEntry,
 } from '@/components/travel-atlas/model/entry';
@@ -113,7 +114,7 @@ export function createJourney(
   let previousUI: Frame | undefined;
   let id: CityId = FIRST_CITY;
   let originCode = '';
-  const entry = readAtlasEntry();
+  const entry = readAtlasEntry(root);
   const params = new URLSearchParams(location.search);
   let lights = openingLights(params);
   let currentRequest: AbortController | undefined;
@@ -136,6 +137,7 @@ export function createJourney(
   let width = root.clientWidth,
     height = root.clientHeight;
   let mode = flight.mode;
+  let boarding: ReturnType<typeof takeBoarding>;
   root.dataset.studio = String(studio);
   currentToggle.setAttribute(
     'aria-pressed',
@@ -248,6 +250,7 @@ export function createJourney(
     if (next === FlightMode.Wake) {
       void prepareCurrent();
     } else {
+      boarding?.cancel();
       cancelCurrent();
     }
   }
@@ -440,10 +443,15 @@ export function createJourney(
         height,
         Math.min(devicePixelRatio, MAX_DPR),
         { from: originCode, to: cities[id].code },
-        mode === FlightMode.Wake && !openingReady ? {} : images,
+        mode === FlightMode.Wake && !openingReady && !flight.boarding
+          ? {}
+          : images,
         network
       );
       sky.dataset.active = String(hasLights);
+      if (boarding && images.jet && mode === FlightMode.Wake) {
+        boarding.reveal();
+      }
     }
     const previousFrame = previousUI;
     paintArrival(f);
@@ -479,6 +487,7 @@ export function createJourney(
   }
   function schedule() {
     if (
+      !boarding &&
       !raf &&
       !document.hidden &&
       !paused &&
@@ -789,6 +798,9 @@ export function createJourney(
       }
       terrain = createTerrain(canvas);
       images.jet = createAirliner(contextLost);
+      if (boarding) {
+        paint();
+      }
       void prepareCurrent();
       void prepareClouds();
       await Promise.all([
@@ -831,10 +843,28 @@ export function createJourney(
     if (life.signal.aborted) {
       return;
     }
-    try {
-      sessionStorage.setItem(ATLAS_SESSION_KEY, '1');
-    } catch {
-      /* Storage is optional. */
+    audio.board(() => {
+      if (!life.signal.aborted) {
+        paint();
+      }
+    });
+    const passage = takeBoarding();
+    if (passage && mode === FlightMode.Wake && !studio && !reduced.matches) {
+      const bounds = root.getBoundingClientRect();
+      const focus = {
+        x: passage.focus.x - bounds.left,
+        y: passage.focus.y - bounds.top,
+      };
+      flight = frameBoarding(flight, focus, width, height);
+      boarding = passage;
+      void passage.finished.then(() => {
+        boarding = undefined;
+        if (!life.signal.aborted) {
+          schedule();
+        }
+      });
+    } else {
+      passage?.cancel();
     }
     if (flight.mode === FlightMode.Arrived) {
       booted = true;
@@ -935,6 +965,7 @@ export function createJourney(
     },
     destroy() {
       life.abort();
+      boarding?.cancel();
       cancelClouds();
       cancelCurrent();
       releaseOpening();

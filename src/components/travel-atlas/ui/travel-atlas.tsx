@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -21,6 +22,7 @@ import {
   type KeyboardEvent,
   type CSSProperties,
 } from 'react';
+import { returnHome } from '@/components/boarding';
 import { useSoundStore } from '@/components/sound';
 import { FlightMode, WAKE_SECONDS } from '@/components/travel-atlas/lib/flight';
 import {
@@ -66,6 +68,22 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
 }
 
 export function TravelAtlas() {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    function returnFromCache(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setVisit(previous => previous + 1);
+      }
+    }
+    window.addEventListener('pageshow', returnFromCache);
+    return () => window.removeEventListener('pageshow', returnFromCache);
+  }, []);
+  return <AtlasScene key={visit} />;
+}
+
+function AtlasScene() {
+  const router = useRouter();
+  const pointerReturn = useRef(false);
   const root = useRef<HTMLElement>(null);
   const journey = useRef<ReturnType<typeof createJourney> | null>(null);
   const japanTrigger = useRef<HTMLButtonElement>(null);
@@ -187,9 +205,17 @@ export function TravelAtlas() {
           href="/"
           prefetch={false}
           aria-label="bendd 홈으로"
+          onClick={event => {
+            pointerReturn.current = event.detail > 0;
+          }}
+          onNavigate={event => {
+            if (pointerReturn.current && returnHome(() => router.push('/'))) {
+              event.preventDefault();
+            }
+          }}
         >
           <ArrowLeft size={14} />
-          bendd.
+          <span data-bendd-wordmark="atlas">bendd.</span>
         </Link>
         <div className={styles.controls}>
           {!arrived && (

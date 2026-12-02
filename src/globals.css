@@ -363,3 +363,23 @@ html:has(meta[name='bendd-surface'][content='travel-atlas'], #atlas-title) {
   scrollbar-width: none;
   color-scheme: dark;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-atlas-return] [data-bendd-wordmark] {
+    display: inline-block;
+    view-transition-name: bendd-wordmark;
+  }
+  html[data-atlas-return]::view-transition {
+    pointer-events: none;
+  }
+  html[data-atlas-return]::view-transition-group(root),
+  html[data-atlas-return]::view-transition-old(root),
+  html[data-atlas-return]::view-transition-new(root) {
+    animation-duration: 260ms;
+    animation-timing-function: ease-out;
+  }
+  html[data-atlas-return]::view-transition-group(bendd-wordmark) {
+    animation-duration: 350ms;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.22, 1);
+  }
+}

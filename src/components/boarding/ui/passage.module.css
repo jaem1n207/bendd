@@ -1,0 +1,191 @@
+.passage {
+  --night: 223 33% 2%;
+  --lamp: 38 91% 84%;
+  --brass: 31 74% 52%;
+  --silver: 211 20% 66%;
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.night {
+  position: absolute;
+  inset: 0;
+  transition: opacity 230ms ease;
+}
+.night::before,
+.night::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.night::before {
+  background: radial-gradient(
+    ellipse at var(--source-x) var(--source-y),
+    transparent 1%,
+    hsl(var(--night) / 0.6) 35%,
+    hsl(var(--night)) 90%
+  );
+  animation: dim 215ms ease-out both;
+}
+.night::after {
+  background: hsl(var(--night));
+  animation: dim 300ms cubic-bezier(0.44, 0, 0.37, 1) both;
+}
+.passage[data-attached] {
+  background: radial-gradient(
+    ellipse clamp(190px, 29vw, 425px) clamp(90px, 15vh, 160px) at var(--focus-x)
+      var(--focus-y),
+    hsl(var(--night)) 53%,
+    transparent 100%
+  );
+}
+.passage[data-attached] .night {
+  opacity: 0;
+}
+.axis,
+.fold {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.passage[data-phase='tear'] .axis {
+  visibility: hidden;
+}
+.passage .stock {
+  position: absolute;
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+.stock::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    112deg,
+    transparent 27%,
+    hsl(var(--lamp) / 0.86) 45%,
+    transparent 68%
+  );
+  content: '';
+}
+.windows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--barcode) * 1.75);
+  height: 4px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse,
+    hsl(var(--lamp) / 0.8),
+    hsl(var(--brass) / 0.18) 55%,
+    transparent 78%
+  );
+}
+.windows::before,
+.windows::after {
+  position: absolute;
+  content: '';
+}
+.windows::before {
+  inset: -7px -40%;
+  background: radial-gradient(
+      ellipse 46% 9% at 54% 61%,
+      hsl(var(--silver) / 0.46),
+      transparent
+    ),
+    radial-gradient(ellipse, hsl(var(--brass) / 0.46), transparent 68%);
+}
+.windows::after {
+  inset: 0;
+  border-radius: 2px;
+  background: radial-gradient(
+      ellipse 22% 50% at center,
+      hsl(var(--lamp)) 65%,
+      transparent 100%
+    )
+    0 0 / 14.2857% 100% repeat-x;
+}
+.passage:not([data-phase='tear']) {
+  .fold {
+    animation: fold var(--glide) linear both;
+  }
+  .stock::after {
+    animation: glint var(--glide) ease both;
+  }
+  .windows {
+    animation: illuminate var(--glide) ease both;
+  }
+}
+@keyframes dim {
+  0% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.05;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes fold {
+  0% {
+    transform: perspective(340px) rotate(var(--tilt));
+    opacity: 1;
+  }
+  30% {
+    transform: perspective(340px) rotate(-10deg) rotateY(-19deg) rotateX(23deg);
+    opacity: 1;
+  }
+  67% {
+    transform: perspective(340px) rotate(-4deg) rotateY(-8deg) rotateX(66deg);
+    opacity: 0.96;
+  }
+  88%,
+  100% {
+    transform: perspective(340px) rotateX(86deg) scaleX(0.88);
+    opacity: 0;
+  }
+}
+@keyframes glint {
+  0% {
+    transform: translateX(-95%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  72%,
+  100% {
+    transform: translateX(95%);
+    opacity: 0;
+  }
+}
+@keyframes illuminate {
+  0%,
+  24% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.72);
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1.16);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .passage {
+    display: none;
+  }
+}

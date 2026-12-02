@@ -1,6 +1,5 @@
 import { FontPreloads } from '@/app/fonts/font-preloads';
 import {
-  ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
   CornerDownLeft,
@@ -9,13 +8,12 @@ import {
   GitPullRequest,
   Layers3,
   NotebookPen,
-  PlaneTakeoff,
   type LucideIcon,
 } from 'lucide-react';
-import NextLink from 'next/link';
 import { IntentLink as Link } from '@/components/ui/intent-link';
 import type { ReactNode } from 'react';
 
+import { AtlasBoardingPass } from '@/components/home/ui/atlas-boarding-pass';
 import { TextShuffleDemo } from '@/components/home/ui/craft-demos';
 import { CraftCursorArea } from '@/components/home/ui/craft-cursor-area';
 import { DockDemo } from '@/components/home/ui/dock-demo';
@@ -90,23 +88,12 @@ export function HomeStudio({
         <div className={styles.studio}>
           <div className={styles.masthead}>
             <div className={styles.mastheadBrand}>
-              <span className={styles.wordmark}>bendd.</span>
+              <span className={styles.wordmark} data-bendd-wordmark="home">
+                bendd.
+              </span>
               <span className={styles.profileKicker}>A PERSONAL WORKSPACE</span>
             </div>
-            <NextLink
-              className={styles.atlasEntry}
-              href="/travel-atlas"
-              prefetch={false}
-            >
-              <span className={styles.ticketStub} aria-hidden="true">
-                <PlaneTakeoff />
-              </span>
-              <span className={styles.ticketLabel}>
-                <strong lang="en">Travel Atlas</strong>
-                <span>여행 사진첩 열기</span>
-              </span>
-              <ArrowRight aria-hidden="true" />
-            </NextLink>
+            <AtlasBoardingPass />
           </div>
           <HomeProfile />
           <ConnectionGlobe />

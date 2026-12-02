@@ -1,4 +1,5 @@
 import opening from '@/components/travel-atlas/model/opening.json';
+import { flightBaseline } from '@/lib/flight-framing';
 
 export interface Position {
   lon: number;
@@ -32,6 +33,7 @@ export interface Flight {
   levelTime?: number;
   diversion?: Diversion;
   wakeAt?: number;
+  boarding?: { pan: readonly FlightKnot[]; trim: number };
   trail?: TrailLeg[];
 }
 
@@ -837,7 +839,7 @@ export function sampleFlight(
       framing: CHASE_FRAMING * follow,
       trim: 0,
       lateral: 0,
-      panX: flightCurve(t, PASS_PAN),
+      panX: flightCurve(t, flight.boarding?.pan ?? PASS_PAN),
     };
     descentCloudTravel = segment(t, 5.91, 7.22);
     cloudCrossing =
@@ -994,6 +996,10 @@ export function sampleFlight(
     const projected = project(head, camera, 1, 1, head.altitude);
     camera.trim = (anchorHeight(1, 1, camera) - projected.y) * tracking;
   }
+  if (flight.boarding && seconds < PASS_END) {
+    camera.trim +=
+      flight.boarding.trim * (1 - smooth(segment(seconds, 0, PASS_END)));
+  }
   let cloudBearing =
     cloudCrossing > 0 ? courseAt(to, flight.turn?.exit ?? origin) + 180 : 0;
   if (diversion) {
@@ -1044,6 +1050,27 @@ export function sampleFlight(
 
 export type Frame = ReturnType<typeof sampleFlight>;
 
+// Frame the projected fuselage under the last lit perforations, then join the
+// original flyby with its position and tangent intact when the lids open.
+export function frameBoarding(
+  flight: Flight,
+  focus: { x: number; y: number },
+  width: number,
+  height: number
+): Flight {
+  const first = sampleFlight(flight, 0);
+  const head = routePoint(first, first.routeTravel);
+  const tip = project(head, first.camera, width, height, head.altitude);
+  const pan = first.camera.panX + (focus.x - tip.x) / width;
+  return {
+    ...flight,
+    boarding: {
+      pan: [[0, pan, 0.06], ...PASS_PAN.slice(2)],
+      trim: (focus.y - tip.y) / height,
+    },
+  };
+}
+
 export function wingSpan(frame: Frame, width: number, height: number) {
   return Math.min(width * 0.43, height * 0.32, frame.planeSize);
 }
@@ -1053,7 +1080,7 @@ export function axisX(width: number, height: number, cam: Camera) {
 }
 
 export function anchorHeight(width: number, height: number, cam: Camera) {
-  const landed = width < 620 && height > width ? 0.485 : 0.55;
+  const landed = flightBaseline(width, height);
   // The destination dock sits below the jet on a short landscape screen.
   const lowScreen =
     (1 - smooth(segment(height, 420, 560))) *

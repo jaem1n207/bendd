@@ -4,7 +4,7 @@ const origin =
   process.env.PLAYWRIGHT_BASE_URL ??
   `http://127.0.0.1:${process.env.CI ? 3001 : 3000}`;
 
-test('재방문은 클라이언트 번들 도착 전부터 완성된 도착 구도를 유지한다', async ({
+test('새로고침은 클라이언트 번들 도착 전부터 완성된 도착 구도를 유지한다', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });

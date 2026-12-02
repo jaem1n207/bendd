@@ -313,6 +313,40 @@ test('실눈에서 착륙까지 같은 여객기를 한 번씩 그리고 선회�
   );
 });
 
+test('홈 탑승권을 한 번 누르면 절취음에 이어 같은 장치에서 객실음이 재생된다', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'sound-enabled',
+      JSON.stringify({ state: { isSoundEnabled: true }, version: 0 })
+    );
+    let paper: BaseAudioContext | undefined;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args);
+      if (location.pathname === '/' && !this.loop) {
+        paper = this.context;
+      }
+      if (
+        location.pathname === '/travel-atlas' &&
+        this.loop &&
+        this.context === paper
+      ) {
+        document.documentElement.dataset.boardingAudio = this.context.state;
+      }
+      return result;
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(baseURL);
+  await page.getByRole('link', { name: /바르셀로나행 탑승하기/ }).click();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-boarding-audio',
+    'running'
+  );
+});
+
 test('착지 안내음을 재생하고 사진 네 장은 조용히 나타난다', async ({
   page,
 }) => {
@@ -452,7 +486,7 @@ test('목적지에 초점을 둔 채 비행 또는 즉시 도착을 고른다', 
   await expect(singapore).toBeFocused();
 });
 
-test('첫 비행 건너뛰기, 사진 탐색과 같은 탭 재방문', async ({ page }) => {
+test('첫 비행 건너뛰기, 사진 탐색과 같은 페이지 새로고침', async ({ page }) => {
   await page.goto(url);
   await page.getByRole('button', { name: '비행 건너뛰기' }).click();
   const main = page.getByRole('main');
@@ -468,6 +502,30 @@ test('첫 비행 건너뛰기, 사진 탐색과 같은 탭 재방문', async ({ 
   await expect(photo).toBeFocused();
   await page.reload();
   await expect(main).toHaveAttribute('data-mode', 'arrived');
+});
+
+test('새로고침한 문서에서도 홈에서 다시 탑승하거나 뒤로 가면 첫 비행을 시작한다', async ({
+  page,
+}) => {
+  await page.goto(url);
+  const main = page.locator('main[data-mode]');
+  await expect(main).toHaveAttribute('data-mode', 'wake');
+  await page.reload();
+  await expect(main).toHaveAttribute('data-mode', 'arrived');
+  const home = page.getByRole('link', { name: 'bendd 홈으로' });
+  const ticket = page.getByRole('link', { name: /바르셀로나행 탑승하기/ });
+  await home.click();
+  await ticket.click();
+  await expect(main).toHaveAttribute('data-mode', 'wake');
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await home.click();
+  await expect(ticket).toBeVisible();
+  await page.goBack();
+  await expect(main).toHaveAttribute('data-mode', 'wake');
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.goto(baseURL + '/craft');
+  await page.goBack();
+  await expect(main).toHaveAttribute('data-mode', 'wake');
 });
 
 test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도 같은 사진을 가리킨다', async ({

@@ -1103,7 +1103,7 @@ button.boardFace {
   place-items: center;
 }
 
-/* 첫 페인트와 하이드레이션은 같은 탭의 도착 구도를 사용한다. */
+/* 새로고침과 모션 감소에서는 첫 페인트부터 도착 구도를 유지한다. */
 .flightLabel,
 .arrivalLabel {
   font-weight: inherit;
