@@ -22,7 +22,10 @@ export default function ShuffleLettersDemo() {
   });
 
   return (
-    <main className="flex flex-col items-center gap-4 p-4">
+    <main
+      data-shuffle-playground=""
+      className="flex flex-col items-center gap-4 p-4"
+    >
       <h1 className="text-2xl font-bold">Shuffle Letters Playground</h1>
       <p className="text-center">
         Rauno의 프로젝트 페이지 렌더링 애니메이션을 구현하는 데 사용되는
@@ -108,7 +111,7 @@ export default function ShuffleLettersDemo() {
         <h2 className="mb-4 text-xl font-semibold">결과</h2>
         <div
           ref={animatedTextRef}
-          className="min-h-8 text-center text-lg font-medium"
+          className="min-h-8 break-words text-center text-lg font-medium"
         >
           {text}
         </div>

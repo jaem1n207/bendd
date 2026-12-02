@@ -5,6 +5,46 @@ const baseURL =
   `http://127.0.0.1:${process.env.CI ? 3001 : 3000}`;
 
 for (const route of ['/article', '/craft']) {
+  test(`${route}: 셔플 중 구분선이 제목을 따라가고 행은 제자리를 유지한다`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(`${baseURL}${route}`, { waitUntil: 'commit' });
+    const row = page.locator('main a[data-fluid-hover-item]:has(h2)').first();
+    const frames = await row.evaluate(async element => {
+      const heading = element.querySelector('h2')!;
+      const line = element.querySelector('div[aria-hidden="true"]')!;
+      const sample = () => ({
+        lineStart: line.getBoundingClientRect().left,
+        row: element.getBoundingClientRect().toJSON(),
+      });
+      return new Promise<{
+        first: ReturnType<typeof sample>;
+        last: ReturnType<typeof sample>;
+      }>(resolve => {
+        let first: ReturnType<typeof sample> | undefined;
+        const tick = () => {
+          const text = heading.textContent.trim();
+          if (
+            !first &&
+            text.length > 0 &&
+            text.length < heading.title.length / 2
+          ) {
+            first = sample();
+          }
+          if (first && text === heading.title) {
+            resolve({ first, last: sample() });
+            return;
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+    });
+    expect(frames.last.lineStart - frames.first.lineStart).toBeGreaterThan(24);
+    expect(frames.last.row).toEqual(frames.first.row);
+  });
+
   test(`${route}: 제목·선·날짜가 한 줄을 유지한다`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${baseURL}${route}`);

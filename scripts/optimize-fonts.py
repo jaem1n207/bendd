@@ -135,13 +135,13 @@ used |= set(range(0xAC00, 0xD7A4))
 source_hash = sha(''.join(str(p.relative_to(ROOT)) + '\0' + p.read_text() for p in sources).encode())
 
 fonts = [
-    ('content', 'Bendd Content', ['src/app/fonts/PretendardVariable.woff2'], 'swap', '100 900', {'wght': (400, 800)}, 'global'),
-    ('interface', 'Bendd Interface', ['src/app/fonts/PretendardVariable.woff2'], 'swap', '100 900', {'wght': (400, 800)}, 'global'),
-    ('home', 'Bendd Home', ['src/app/fonts/PretendardVariable.woff2'], 'block', '100 900', {'wght': (400, 740)}, 'home'),
-    ('code-ui', 'Bendd Code UI', ['src/app/fonts/PretendardVariable.woff2'], 'swap', '100 900', {'wght': (400, 800)}, 'home'),
-    ('notes', 'Bendd Notes', ['public/fonts/gaegu-notes.woff2'], 'block', '400', {}, 'home'),
-    ('serif', 'Bendd Serif', ['public/fonts/profile/profile-serif.woff2'], 'block', '200 900', {'wght': (600, 600, 650)}, 'home'),
-    ('dots', 'Bendd Dots', ['public/fonts/profile/profile-dots.woff2'], 'block', '100 900', {'wght': 700, 'ROND': 0}, 'home'),
+    ('content', 'Bendd Content', ['src/app/fonts/PretendardVariable.woff2'], 'optional', '100 900', {'wght': (400, 800)}, 'global'),
+    ('interface', 'Bendd Interface', ['src/app/fonts/PretendardVariable.woff2'], 'optional', '100 900', {'wght': (400, 800)}, 'global'),
+    ('home', 'Bendd Home', ['src/app/fonts/PretendardVariable.woff2'], 'optional', '100 900', {'wght': (400, 740)}, 'home'),
+    ('code-ui', 'Bendd Code UI', ['src/app/fonts/PretendardVariable.woff2'], 'optional', '100 900', {'wght': (400, 800)}, 'home'),
+    ('notes', 'Bendd Notes', ['public/fonts/gaegu-notes.woff2'], 'optional', '400', {}, 'home'),
+    ('serif', 'Bendd Serif', ['public/fonts/profile/profile-serif.woff2'], 'optional', '200 900', {'wght': (600, 600, 650)}, 'home'),
+    ('dots', 'Bendd Dots', ['public/fonts/profile/profile-dots.woff2'], 'optional', '100 900', {'wght': 700, 'ROND': 0}, 'home'),
 ]
 for weight in [400, 500, 700]:
     # The browser previously had seven Google unicode ranges per weight. Merge
@@ -149,7 +149,7 @@ for weight in [400, 500, 700]:
     parts = list((ROOT / 'scripts/font-sources/fira').glob(f'{weight}-*.woff2'))
     order = {'latin': 0, 'latin-ext': 1, 'symbols': 2}
     inputs = [str(p.relative_to(ROOT)) for p in sorted(parts, key=lambda p: (order.get(p.stem[len(str(weight)) + 1:], 3), p.name))]
-    fonts.append((f'mono-{weight}', 'Bendd Mono', inputs, 'block', str(weight), {}, 'global'))
+    fonts.append((f'mono-{weight}', 'Bendd Mono', inputs, 'optional', str(weight), {}, 'global'))
 
 OUT.mkdir(parents=True, exist_ok=True)
 css = ['/* Generated manually by scripts/optimize-fonts.py. Do not edit. */']

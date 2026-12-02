@@ -131,9 +131,9 @@ function ShuffleLettersDemo({
         <h4 className="mb-3 text-center text-lg font-semibold">결과</h4>
         <div
           ref={animatedTextRef}
-          className="min-h-8 py-2 text-center text-lg font-medium"
+          className="min-h-8 break-words py-2 text-center text-lg font-medium"
         >
-          {text || ''}
+          {text}
         </div>
       </div>
 
