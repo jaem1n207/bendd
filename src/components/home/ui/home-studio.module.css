@@ -534,8 +534,8 @@
   letter-spacing: -0.05em;
 }
 .shuffleText {
+  position: relative;
   display: inline-grid;
-  text-align: left;
 }
 .shuffleText::before,
 .shuffleText > span {
@@ -543,8 +543,14 @@
   white-space: pre;
 }
 .shuffleText::before {
-  content: attr(data-label);
+  content: attr(data-label) / '';
   visibility: hidden;
+}
+.shuffleText > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
 }
 .demoVisual[data-motion='immediate'] .demoLayer {
   transition: none;

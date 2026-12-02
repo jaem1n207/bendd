@@ -111,7 +111,7 @@ export default function ShuffleLettersDemo() {
         <h2 className="mb-4 text-xl font-semibold">결과</h2>
         <div
           ref={animatedTextRef}
-          className="min-h-8 text-center text-lg font-medium"
+          className="min-h-8 break-words text-center text-lg font-medium"
         >
           {text}
         </div>

@@ -46,7 +46,7 @@ test('shows precise contextual guidance for all three Craft demos', async ({
   await expectCue(page, '위아래로 끌어 크기 조절 · 우클릭해 설정');
   await expect(separator).toHaveCSS('cursor', 'ns-resize');
 
-  const code = page.getByRole('region', { name: '스크롤로 읽는 코드 설명' });
+  const code = page.getByRole('region', { name: '단계별 코드 설명' });
   await code.hover({ position: { x: 30, y: 30 } });
   await expectCue(page, '스크롤해 설명 읽기');
   await expect(code.locator('[class*="codeBase"]').first()).toHaveCSS(
@@ -242,7 +242,7 @@ test('removes scale for reduced motion and leaves keyboard controls usable', asy
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expectCue(page, '클릭해 다시 섞기');
 
-  const code = page.getByRole('region', { name: '스크롤로 읽는 코드 설명' });
+  const code = page.getByRole('region', { name: '단계별 코드 설명' });
   await code.focus();
   await page.keyboard.press('ArrowDown');
   await expect(cursorFor(page)).toHaveAttribute('data-cursor-visible', 'false');
