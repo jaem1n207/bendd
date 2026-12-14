@@ -178,6 +178,8 @@ an infrastructure issue, not code — verify with `pnpm build && pnpm start` loc
 | [docs/commands.md](docs/commands.md)         | Dev commands, test runners, build workflow                    |
 | [docs/design-docs/](docs/design-docs/)       | Design documents for specific technical decisions             |
 
+[Travel Atlas 모션 설계](docs/design-docs/travel-atlas.md)에서 도시 지도 생성, 비행 시간, 사진 교체 및 브라우저 검수 기준을 확인한다.
+
 ## Subdirectory Knowledge
 
 | Path       | AGENTS.md                              | Focus                                                     |

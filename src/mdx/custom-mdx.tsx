@@ -34,6 +34,7 @@ import {
 } from '@/mdx/components/video/video';
 import { MDXVisualStack } from '@/mdx/components/visual-stack/visual-stack';
 import { MDXZoomImage } from '@/mdx/components/zoom-image/zoom-image';
+import { localImageSize } from '@/mdx/lib/local-image-size';
 import { ensureLocalStorage } from '@/mdx/lib/ensure-local-storage';
 
 import styles from '@/mdx/mdx.module.css';
@@ -42,7 +43,14 @@ const components: MDXRemoteProps['components'] = {
   h2: props => <MDXHeading level={2} {...props} />,
   h3: props => <MDXHeading level={3} {...props} />,
   h4: props => <MDXHeading level={4} {...props} />,
-  img: MDXZoomImage,
+  img: async props => (
+    <MDXZoomImage
+      {...props}
+      {...await localImageSize(
+        typeof props.src === 'string' ? props.src : undefined
+      )}
+    />
+  ),
   ZoomImage: MDXZoomImage,
   a: (
     props: DetailedHTMLProps<

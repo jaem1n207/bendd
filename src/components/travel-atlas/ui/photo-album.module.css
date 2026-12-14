@@ -1,0 +1,436 @@
+.viewer {
+  --rim: 10px;
+  --caption-height: 92px;
+  --stock-color: hsl(var(--cream));
+  --navy: 218 39% 24%;
+  --vermilion: 8 57% 42%;
+  --stamp: var(--vermilion);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: max(58px, calc(48px + env(safe-area-inset-top)))
+    max(12px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: transparent;
+  color: hsl(var(--cream));
+}
+.viewer[data-port='london'] {
+  --stamp: 215 59% 36%;
+}
+.viewer[data-port='singapore'] {
+  --stamp: 170 63% 25%;
+}
+.viewer[data-port='tokyo'] {
+  --stamp: 347 60% 40%;
+}
+.viewer[data-port='osaka'] {
+  --stamp: 28 73% 32%;
+}
+.viewer[open] {
+  display: flex;
+}
+.viewer::backdrop {
+  background: transparent;
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(
+      hsl(var(--space) / 0.26),
+      hsl(var(--space) / 0.35) 55%,
+      hsl(var(--space)) 100%
+    ),
+    hsl(var(--space)) url('/travel-atlas/blue-hour.webp') center / cover
+      no-repeat;
+  pointer-events: none;
+}
+.carrier {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.transfer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.travelPhoto,
+.travelPhoto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: hsl(var(--cream));
+  box-shadow: 0 4px 14px hsl(var(--black) / 0.6);
+}
+.travelPhoto {
+  overflow: hidden;
+}
+.print[data-in-transit] {
+  visibility: hidden;
+}
+
+.desk {
+  width: min(100%, 1080px);
+  min-width: 0;
+  margin: auto;
+}
+.toolbar {
+  position: fixed;
+  z-index: 1;
+  top: max(16px, env(safe-area-inset-top));
+  right: var(--edge);
+}
+.close,
+.arrow {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.close {
+  margin-right: -12px;
+}
+.folio {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'photo' 'strip' 'note';
+  gap: 10px;
+}
+.note {
+  grid-area: note;
+  align-self: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.note[inert] {
+  visibility: hidden;
+}
+.hand {
+  max-width: 48ch;
+  margin: 8px auto 0;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.credit {
+  margin: 0;
+  color: hsl(var(--dim));
+  font-size: 12px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rail {
+  grid-area: photo;
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  height: clamp(184px, min(128vw, 100svh - 202px), 820px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
+}
+.rail::-webkit-scrollbar,
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.track {
+  position: relative;
+  height: 100%;
+}
+.snap {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.pile {
+  position: sticky;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rail:active {
+  cursor: grabbing;
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: max-content;
+  grid-template-rows: max-content var(--caption-height);
+  place-content: center;
+  visibility: hidden;
+  user-select: none;
+  transform-origin: 65% 74%;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+}
+.print {
+  box-sizing: content-box;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: calc(100cqw - 2 * var(--rim));
+  max-height: calc(100cqh - 2 * var(--rim) - var(--caption-height));
+  background-size: 100% 100%;
+  background-origin: content-box;
+  background-repeat: no-repeat;
+  object-fit: contain;
+  border: var(--rim) solid var(--stock-color);
+  box-shadow: 0 3px 12px hsl(var(--black) / 0.65);
+}
+.caption {
+  /* Let the uncut photo size this column, even for a narrow portrait. */
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0 var(--rim) var(--rim) calc(1.65 * var(--rim));
+  background: var(--stock-color) url('/travel-atlas/paper-grain.png');
+  color: hsl(var(--navy));
+  box-shadow: 0 7px 8px -4px hsl(var(--black) / 0.4);
+}
+.caption::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(
+    -55deg,
+    hsl(var(--vermilion)) 0 9px,
+    transparent 9px 16px,
+    hsl(var(--navy)) 16px 25px,
+    transparent 25px 32px
+  );
+  opacity: 0.85;
+}
+.inscription {
+  min-width: 0;
+  padding-right: 4px;
+}
+.noteTitle {
+  margin: 0;
+  font:
+    italic clamp(15px, 6.2cqw, 32px) / 1.05 Georgia,
+    serif;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+.place {
+  margin: 0.55em 0 0;
+  font: 550 clamp(8px, 2.6cqw, 11px) / 1.15 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.postmark {
+  --mark-width: calc(1.7 * var(--caption-height));
+  flex: none;
+  width: min(39cqw, var(--mark-width));
+  height: auto;
+  color: hsl(var(--stamp));
+  font-family: var(--mono);
+  font-weight: 650;
+  text-anchor: middle;
+}
+.postalInk {
+  color: hsl(var(--navy));
+  opacity: 0.84;
+}
+@container (width < 240px) {
+  .place {
+    letter-spacing: 0.04em;
+    margin-top: 3px;
+  }
+  .noteTitle {
+    font-size: 14px;
+  }
+}
+.transport {
+  grid-area: strip;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.strip {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding-block: 9px;
+  background:
+    repeating-linear-gradient(
+        to right,
+        hsl(var(--dim) / 0.52) 0 5px,
+        transparent 5px 10px
+      )
+      top left / 100% 3px no-repeat,
+    repeating-linear-gradient(
+        to right,
+        hsl(var(--dim) / 0.52) 0 5px,
+        transparent 5px 10px
+      )
+      bottom left / 100% 3px no-repeat;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.exposure {
+  flex: 0 0 auto;
+  width: clamp(44px, 6vw, 74px);
+  height: 46px;
+  padding: 2px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.exposure img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.65;
+}
+.exposure[aria-pressed='true'] {
+  border-color: hsl(var(--amber));
+}
+.exposure[aria-pressed='true'] img,
+.exposure:hover img {
+  opacity: 1;
+}
+.viewer .exposure:focus-visible {
+  outline-offset: -4px;
+  outline-color: hsl(var(--white));
+}
+@media (hover: hover) and (pointer: fine) {
+  .arrow:hover,
+  .close:hover,
+  .credit a:hover {
+    color: hsl(var(--amber));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[data-cover][data-lift='true'] .folio {
+    animation: unfold 235ms cubic-bezier(0.18, 0.82, 0.26, 1);
+  }
+  :is(.arrow, .close) {
+    transition: transform 80ms var(--press-ease);
+  }
+  :is(.arrow, .close):active:not(:focus-visible) {
+    transform: scale(0.97);
+    transition-duration: 150ms;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0.65;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 690px) {
+  .toolbar {
+    top: max(12px, env(safe-area-inset-top));
+  }
+  .viewer {
+    --rim: 7px;
+    --caption-height: 70px;
+    padding-inline: max(6px, env(safe-area-inset-left))
+      max(6px, env(safe-area-inset-right));
+  }
+  .note {
+    padding-inline: 10px;
+  }
+  .credit {
+    font-size: 11px;
+  }
+  .transport {
+    gap: 2px;
+  }
+  .exposure {
+    width: clamp(44px, 14vw, 69px);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .viewer {
+    --rim: 7px;
+    --caption-height: 56px;
+    padding-block: 8px;
+  }
+  .desk {
+    width: 100%;
+  }
+  .toolbar {
+    right: 18px;
+    top: 10px;
+  }
+  .folio {
+    grid-template-columns: minmax(0, 3fr) minmax(185px, 2fr);
+    grid-template-rows: 44px 1fr auto;
+    grid-template-areas: 'photo .' 'photo note' 'photo strip';
+    gap: 8px;
+  }
+  .rail {
+    height: calc(100svh - 16px);
+  }
+  .transport {
+    gap: 0;
+    padding-bottom: 10px;
+  }
+  .exposure {
+    width: 44px;
+  }
+  .noteTitle {
+    font-size: clamp(12px, 5cqw, 22px);
+  }
+  .place {
+    font-size: clamp(7px, 2.5cqw, 10px);
+  }
+}

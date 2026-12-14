@@ -1,0 +1,390 @@
+.pass {
+  --ink: 218 34% 23%;
+  --paper: 43 42% 94%;
+  --paper-light: 48 65% 98%;
+  --stub-paper: 42 69% 83%;
+  --ochre: 37 62% 57%;
+  --stamp-ink: 11 55% 37%;
+  --notch: 3px;
+  --tear-time: 320ms;
+  display: block;
+  flex: 0 1 clamp(10.25rem, 41vw, 13.2rem);
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 5px;
+  border-radius: 4px;
+  color: hsl(var(--ink));
+  line-height: 1;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet {
+  --stub-width: clamp(2.5rem, 7vw, 3.05rem);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub-width);
+  min-height: 3.2rem;
+  filter: drop-shadow(0 1px 1px hsl(var(--ink) / 0.22))
+    drop-shadow(0 2px 3px hsl(var(--ink) / 0.09));
+}
+
+.coupon,
+.stubFace {
+  position: relative;
+  isolation: isolate;
+  mask:
+    radial-gradient(
+        circle at var(--seam) 0,
+        transparent var(--notch),
+        black calc(var(--notch) + 0.6px)
+      )
+      top / 100% 51% no-repeat,
+    radial-gradient(
+        circle at var(--seam) 100%,
+        transparent var(--notch),
+        black calc(var(--notch) + 0.6px)
+      )
+      bottom / 100% 51% no-repeat;
+}
+
+.coupon {
+  --seam: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 0.38rem 0.62rem;
+  border-radius: 4px 0 0 4px;
+  background:
+    radial-gradient(hsl(var(--ink) / 0.07) 0.45px, transparent 0.7px) 0 0 / 3px
+      3px,
+    linear-gradient(108deg, hsl(var(--paper-light)), hsl(var(--paper)) 75%);
+  box-shadow: inset 0 -1px 0 hsl(var(--ink) / 0.09);
+  transform-origin: right bottom;
+}
+
+.coupon::before {
+  position: absolute;
+  inset: 18% auto 18% 0;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--ink)) 52%,
+    hsl(var(--ochre)) 52% 80%,
+    hsl(var(--stamp-ink)) 80%
+  );
+  content: '';
+}
+
+.coupon::after {
+  position: absolute;
+  z-index: -1;
+  inset: 3px 2px 2px auto;
+  width: clamp(0px, calc(100% - 5.45rem), 34%);
+  background: url('../assets/barcelona-engraving.webp') right bottom / contain
+    no-repeat;
+  opacity: 0.79;
+  mix-blend-mode: multiply;
+  content: '';
+}
+
+.carrier,
+.destination,
+.action {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.carrier {
+  gap: 4px;
+}
+
+.carrier svg {
+  width: 0.78rem;
+  height: 0.78rem;
+  transform: rotate(45deg);
+}
+
+.carrier strong {
+  font-size: 0.83rem;
+  font-weight: 690;
+  letter-spacing: -0.04em;
+}
+
+.destination {
+  gap: 0.32rem;
+}
+
+.airport {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+}
+
+.city {
+  padding-inline-start: 0.32rem;
+  border-inline-start: 1px solid hsl(var(--ink) / 0.3);
+  font-size: 0.61rem;
+  font-weight: 500;
+}
+
+.stamp {
+  position: absolute;
+  right: 2px;
+  bottom: 0.32rem;
+  padding: 2px 2px 1px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: hsl(var(--paper) / 0.88);
+  color: hsl(var(--stamp-ink));
+  font:
+    700 clamp(0.46rem, 1.45vw, 0.55rem) / 1 var(--font-mono),
+    monospace;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  opacity: 0;
+}
+
+.stub {
+  display: flex;
+  transform-origin: left bottom;
+}
+
+.stubFace {
+  --seam: 0%;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(
+      95deg,
+      hsl(var(--ink) / 0.075),
+      transparent 15% 80%,
+      hsl(var(--paper-light) / 0.22)
+    ),
+    hsl(var(--stub-paper));
+  transform-origin: left center;
+}
+
+.stubFace::before {
+  position: absolute;
+  inset: var(--notch) auto var(--notch) 0;
+  width: 1px;
+  background: repeating-linear-gradient(
+    to bottom,
+    hsl(var(--ink) / 0.51) 0 2px,
+    transparent 2px 5px
+  );
+  content: '';
+}
+
+.barcode {
+  width: 71%;
+  aspect-ratio: 107 / 25;
+  background: hsl(var(--ink));
+  mask: url('../assets/bcn-pdf417.png') center / contain no-repeat;
+}
+
+.action {
+  gap: 2px;
+  font-size: 0.64rem;
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.action svg {
+  width: 0.68rem;
+  height: 0.68rem;
+}
+
+.pass:focus-visible .action,
+.pass:active .action {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    transform: rotate(-0.65deg);
+    transition: transform 140ms var(--home-ease);
+  }
+  .stubFace {
+    transition: transform 140ms var(--home-ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pass:not([data-boarding]):hover .sheet {
+      transform: translateY(-1px);
+    }
+    .pass:not([data-boarding]):hover .stubFace {
+      transform: perspective(12rem) rotateY(-14deg);
+    }
+  }
+  .pass:not([data-boarding]):active .sheet {
+    transform: translateY(1px) scale(0.985);
+    transition-duration: 75ms;
+  }
+  .pass[data-boarding] .coupon {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 9%,
+      calc(100% - 1.6px) 13%,
+      100% 20%,
+      calc(100% - 1px) 29%,
+      100% 38%,
+      calc(100% - 2px) 45%,
+      100% 51%,
+      calc(100% - 1px) 61%,
+      100% 70%,
+      calc(100% - 1.6px) 78%,
+      100% 85%,
+      100% 100%,
+      0 100%
+    );
+  }
+  .pass[data-boarding='tearing'] .coupon {
+    animation: hold-coupon var(--tear-time) both;
+  }
+  .pass[data-boarding='tearing'] .stub {
+    animation: tear-stub var(--tear-time) both;
+  }
+  .pass[data-boarding='tearing'] .sheet::before {
+    position: absolute;
+    z-index: 1;
+    inset: 7% auto 7% -0.5rem;
+    width: 1rem;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--paper-light) / 0.8) 52%,
+      transparent
+    );
+    animation: check-paper calc(var(--tear-time) * 0.36) ease-out both;
+    content: '';
+  }
+  .pass[data-boarding='tearing'] .sheet::after {
+    position: absolute;
+    inset: var(--notch) calc(var(--stub-width) - 2px) var(--notch) auto;
+    width: 3px;
+    background: repeating-linear-gradient(
+      175deg,
+      hsl(var(--paper)) 0 1px,
+      transparent 1px 4px
+    );
+    animation: part-fibres calc(var(--tear-time) * 0.36) ease-out both;
+    content: '';
+  }
+  .pass[data-boarding] .stubFace {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 100%,
+      0 100%,
+      0 86%,
+      1.5px 81%,
+      0 73%,
+      1px 63%,
+      0 55%,
+      1.6px 48%,
+      0 42%,
+      1px 33%,
+      0 23%,
+      1.5px 17%,
+      0 10%
+    );
+  }
+  .pass[data-boarding='tearing'] .stamp {
+    animation: stamp-pass 145ms cubic-bezier(0.2, 0.8, 0.25, 1)
+      calc(var(--tear-time) * 0.46) both;
+  }
+}
+
+.pass[data-boarding='accepted'] .stub,
+.stub[data-in-transit] {
+  visibility: hidden;
+}
+.pass[data-boarding='accepted'] .stamp {
+  opacity: 1;
+  transform: rotate(-11deg);
+}
+
+@keyframes tear-stub {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.24, 0.72, 0.45, 1);
+  }
+  36% {
+    transform: translate(0, 0) rotate(9deg);
+    animation-timing-function: cubic-bezier(0.19, 0.7, 0.28, 1);
+  }
+  66% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(4px, -24px) rotate(12deg);
+    opacity: 0;
+  }
+}
+@keyframes check-paper {
+  from {
+    transform: translateX(var(--check-from)) skewX(-12deg);
+    opacity: 0;
+  }
+  36% {
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(var(--check-to)) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hold-coupon {
+  from {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  36% {
+    transform: translateX(-1px) rotate(-1.3deg);
+    animation-timing-function: var(--home-ease);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes part-fibres {
+  from {
+    opacity: 0;
+    clip-path: inset(0);
+  }
+  20% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0.85;
+    clip-path: inset(100% 0 0);
+  }
+}
+
+@keyframes stamp-pass {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) rotate(-11deg) scale(1.18);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0.4px) rotate(-11deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-11deg);
+  }
+}

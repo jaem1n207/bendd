@@ -13,6 +13,7 @@ import {
 import { IntentLink as Link } from '@/components/ui/intent-link';
 import type { ReactNode } from 'react';
 
+import { AtlasBoardingPass } from '@/components/home/ui/atlas-boarding-pass';
 import { TextShuffleDemo } from '@/components/home/ui/craft-demos';
 import { CraftCursorArea } from '@/components/home/ui/craft-cursor-area';
 import { DockDemo } from '@/components/home/ui/dock-demo';
@@ -86,8 +87,13 @@ export function HomeStudio({
       <HomeMotion>
         <div className={styles.studio}>
           <div className={styles.masthead}>
-            <span className={styles.wordmark}>bendd.</span>
-            <span className={styles.profileKicker}>A PERSONAL WORKSPACE</span>
+            <div className={styles.mastheadBrand}>
+              <span className={styles.wordmark} data-bendd-wordmark="home">
+                bendd.
+              </span>
+              <span className={styles.profileKicker}>A PERSONAL WORKSPACE</span>
+            </div>
+            <AtlasBoardingPass />
           </div>
           <HomeProfile />
           <ConnectionGlobe />

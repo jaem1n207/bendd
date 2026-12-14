@@ -5,7 +5,7 @@ import { siteMetadata } from '@/lib/site-metadata';
 import { readArticles, readCraftArticles } from '@/mdx/mdx';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ['', 'craft', 'article'].map(route => ({
+  const routes = ['', 'craft', 'article', 'travel-atlas'].map(route => ({
     url: `${siteMetadata.siteUrl}/${route}`,
     lastModified: new Date().toISOString().split('T')[0],
   }));

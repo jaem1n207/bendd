@@ -296,6 +296,7 @@
 }
 
 .siteFooter {
+  font-family: var(--font-interface-sans), system-ui, sans-serif;
   width: calc(100% - 3rem);
   max-width: var(--reading-width);
   margin: 48px auto 0;

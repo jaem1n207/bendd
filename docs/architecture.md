@@ -37,6 +37,10 @@ const displayItems = formatArticlesForDisplay(sorted, articles);
 각 함수의 데이터 출처와 실행 시점이 호출부에 드러나므로 클래스 인스턴스의
 operations queue나 lazy evaluation을 가정하지 않는다.
 
+### 본문 미디어와 지연 로딩
+
+로컬 Markdown 이미지는 정적 페이지를 만들 때 Sharp로 원본의 표시 크기를 읽어 HTML에 전달한다. 동영상은 MDX에 원본 너비와 높이를 지정한다. MagicMove는 첫 단계의 코드를 HTML로 제공하고, 가장 긴 단계의 줄 수로 코드 영역을 잡는다. 긴 예제는 그 영역에서 스크롤한다. Giscus는 댓글 수에 따라 프레임 높이를 바꾸므로, 댓글 영역에 독립된 스크롤을 두어 아래 푸터 위치를 유지한다.
+
 ### MDX 보안 설정
 
 `src/mdx/custom-mdx.tsx`에서 CVE-2026-0969 관련 설정:

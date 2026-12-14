@@ -49,7 +49,7 @@
 
 4. 비홈에서 빈 출력을 내던 RootLayout의 폰트 Client Component도 초기화에 참여했다. 이 상태의 Shuffle 재방문 FCP 중앙값은 184→212ms, 쌍별 중앙값 +28ms였다. preload 컴포넌트를 HomeStudio에만 배치해 불필요한 비홈 초기화를 제거하고 위 최종 표를 얻었다.
 
-font-display와 fallback family/metric/순서는 변경하지 않았다. Home/notes/serif 단일 파일과 비홈 core preload 생략은 원래 요구에서 벗어난 조정이다. 비홈은 CSS 발견 이후 다운로드를 시작하므로, core를 무조건 일찍 받는 장점은 포기했다. 폰트 표시 정책과 fallback은 보존했다. 최종 폰트와 CSS에서 화면 22개 / 183,348,000픽셀의 변경 0개, 홈·MDX 브라우저 15개와 다운로드 probe 16개를 확인했다.
+아래는 기존 표시 정책에서 측정한 결과다. 현재는 늦은 글꼴 교체를 막기 위해 `font-display: optional`을 사용한다. Home/notes/serif 단일 파일과 비홈 core preload 생략은 원래 요구에서 벗어난 조정이다. 비홈은 CSS 발견 이후 다운로드를 시작하므로, core를 무조건 일찍 받는 장점은 포기했다. 폰트 표시 정책과 fallback은 보존했다. 최종 폰트와 CSS에서 화면 22개 / 183,348,000픽셀의 변경 0개, 홈·MDX 브라우저 15개와 다운로드 probe 16개를 확인했다.
 
 ## 측정 조건과 해석
 
