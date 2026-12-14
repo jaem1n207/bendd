@@ -294,8 +294,11 @@ export function PhotoViewer({
     if (closing.current) {
       return;
     }
-    if (next !== selected.current) {
+    if (detail === 0) {
       stopPickup();
+    } else if (next !== selected.current) {
+      // Keep the live crop attached to the outgoing sheet, just as for a drag.
+      pickup.current?.follow();
     }
     deck.current?.turn(next, direction, detail > 0 ? 'turn' : 'instant');
   }

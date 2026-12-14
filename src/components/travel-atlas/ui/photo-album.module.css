@@ -463,9 +463,12 @@
   .viewer[data-cover][data-lift='true'] .seal {
     animation: stamp 170ms 80ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
   }
-  .arrow:active,
-  .close:active {
-    transform: scale(0.95);
+  :is(.arrow, .close) {
+    transition: transform 80ms var(--press-ease);
+  }
+  :is(.arrow, .close):active:not(:focus-visible) {
+    transform: scale(0.97);
+    transition-duration: 150ms;
   }
 }
 @keyframes unfold {

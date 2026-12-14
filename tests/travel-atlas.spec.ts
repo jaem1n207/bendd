@@ -999,3 +999,37 @@ test('확대 중 인화지를 짚어도 같은 크롭과 테두리에서 이어�
   await page.mouse.up();
   await page.keyboard.press('Escape');
 });
+
+test('모바일 인화지 확대 중에도 현재 위치에서 다음 장을 넘긴다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const result = await page.evaluate(async () => {
+    const click = (selector: string) =>
+      document
+        .querySelector(selector)!
+        .dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+    click('[data-print]');
+    await new Promise(requestAnimationFrame);
+    const dialog = document.querySelector('dialog')!;
+    for (const a of dialog.getAnimations({ subtree: true })) {
+      a.pause();
+      a.currentTime = 117;
+    }
+    const paper = dialog.querySelector('[data-moving-paper]')!;
+    const before = paper.getBoundingClientRect();
+    click('[aria-label="다음 사진"]');
+    const after = paper.getBoundingClientRect();
+    return {
+      width: after.width,
+      delta: Math.max(
+        Math.abs(before.left - after.left),
+        Math.abs(before.width - after.width)
+      ),
+    };
+  });
+  expect(result.width).toBeGreaterThan(100);
+  expect(result.delta).toBeLessThan(1);
+});

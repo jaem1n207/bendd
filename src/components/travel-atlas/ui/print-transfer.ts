@@ -223,7 +223,7 @@ export function transferPrint(
     const track = () => {
       const pose = getComputedStyle(sheet);
       layer.style.transform = pose.transform;
-      layer.style.opacity = pose.opacity;
+      layer.style.opacity = pose.visibility === 'hidden' ? '0' : pose.opacity;
       followFrame = requestAnimationFrame(track);
     };
     track();
