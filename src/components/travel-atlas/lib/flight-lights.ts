@@ -13,10 +13,7 @@ import {
   type Frame,
 } from '@/components/travel-atlas/lib/flight';
 
-import {
-  drawAir,
-  drawVapor,
-} from '@/components/travel-atlas/lib/flight-atmosphere';
+import { drawVapor } from '@/components/travel-atlas/lib/flight-atmosphere';
 
 type Brush = CanvasRenderingContext2D;
 const ROUTE_SEGMENTS = 64;
@@ -32,8 +29,6 @@ function shine(brush: Brush, x: number, y: number, r: number, tones: string[]) {
 
 export interface AirlinerImages {
   jet: Airliner;
-  cloud: HTMLImageElement;
-  wisp: HTMLImageElement;
   deck: HTMLCanvasElement;
 }
 
@@ -442,9 +437,6 @@ export function drawLights(
       ctx.fillText(code, p.x + 8, p.y - 6);
     }
     ctx.restore();
-  }
-  if (airborne) {
-    drawAir(ctx, frame, images, w, h);
   }
   if (frame.wave >= 0) {
     if (network) {

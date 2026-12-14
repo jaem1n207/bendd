@@ -55,10 +55,13 @@ FFmpeg와 위의 Python 환경에서 두 2K HDR 원본을 같은 색으로 재�
 python scripts/travel-atlas/prepare_sky.py industrial_sunset_02_puresky_2k.hdr kloppenheim_02_puresky_2k.hdr public/travel-atlas/blue-hour.webp
 ```
 
-하강에 사용하는 [구름 밀도장](../cloud-deck.webp)은 고정된 시드로 생성한 128×128×32 표본입니다. 세 채널에 구름 밀도, 달빛 투과율, 지면 쪽 투과율을 담았습니다. 같은 Python 환경과 C++17 컴파일러로 아래 명령을 실행합니다. NVIDIA GPU와 nvcc가 있으면 `--cuda`로 같은 조명 계산을 GPU에서 실행할 수 있습니다.
+[C++17 렌더러](../../../scripts/travel-atlas/renderer/clouds.cu)가 512×512×32 크기의 구름을 절차적으로 생성합니다. [순항용 구름](../cloud-shell.webp)은 위에서 본 불투명도와 적분한 달빛·하늘빛을 담은 512×512 영상입니다. [하강용 구름](../cloud-deck.webp)의 128×128×32 표본은 밀도, 달빛과 하늘빛의 혼합값, 지면광을 저장합니다. 두 빛의 값에 밀도를 미리 곱합니다. 보간할 때 다른 높이의 값이 섞이지 않도록 각 층의 테두리에 반대편 한 픽셀을 덧붙인 다음 8열 4행으로 배치합니다. 두 파일 모두 채널당 6비트로 양자화한 뒤 무손실 WebP로 저장합니다.
+
+위 Python 환경과 C++17 컴파일러로 저장소 루트에서 생성하고 검사합니다. NVIDIA GPU와 nvcc가 있는 제작 장비에서는 첫 명령에 `--cuda`를 붙여 구름 생성과 광선 적분을 CUDA 커널로 실행할 수 있습니다. 브라우저에서는 두 결과물만 사용합니다.
 
 ```sh
 python scripts/travel-atlas/prepare_clouds.py
+python scripts/travel-atlas/test_clouds.py
 ```
 
 ## 데모 사진

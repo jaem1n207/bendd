@@ -19,6 +19,7 @@ export interface MapSheet {
   tile: number[];
 }
 
+const CLOUD_SHELL = 6;
 const WORLD_COLUMNS = 200;
 const WORLD_ROWS = 100;
 // Each face lies outside the sphere inscribed at half a cell diagonal.
@@ -30,9 +31,9 @@ const WORLD_LIMB_SINE = Math.sin(
 const VERTEX = `
 attribute vec4 geo;
 uniform vec2 focus, lens, bearing, pitch;
-uniform float distanceKm, anchor, pan;
+uniform float distanceKm, anchor, pan, local;
 varying vec2 uv;
-varying float facing;
+varying float incidence;
 void main() {
   vec2 d = geo.xy-focus;
   float c=cos(geo.y), f=focus.y;
@@ -41,23 +42,51 @@ void main() {
   float north=sin(d.y)+sin(f)*c*(2.*(halfSine.x*halfSine.x));
   float up=-2.*((halfSine.y*halfSine.y)+c*cos(f)*(halfSine.x*halfSine.x));
   vec3 p=vec3(east,north,up)*${EARTH_KM.toFixed(1)};
+  // Project the native cloud layer on a sphere four kilometres above the map.
+  if(local==${CLOUD_SHELL.toFixed(1)}){ p+=vec3(east,north,1.+up)*4.; }
   float right=dot(p.xy,vec2(bearing.x,-bearing.y));
   float along=dot(p.xy,bearing.yx);
   float depth=distanceKm+along*pitch.x-p.z*pitch.y;
   float vertical=along*pitch.y+p.z*pitch.x;
   gl_Position=vec4(right*lens.x+pan*depth, vertical*lens.y+anchor*depth, depth-0.06, depth);
   uv=geo.zw;
-  facing=(distanceKm*((1.+up)*pitch.y-dot(vec2(east,north),bearing.yx)*pitch.x)+p.z)/max(depth,.01);
+  incidence=distanceKm*((1.+up)*pitch.y-dot(vec2(east,north),bearing.yx)*pitch.x)+p.z;
 }`;
 
 const FRAGMENT = `
 precision highp float;
 varying vec2 uv;
-varying float facing;
+varying float incidence;
 uniform sampler2D baseMap, lanes;
-uniform float local, distanceKm, solid, wave, probe, detailOpacity;
+uniform float local, distanceKm, solid, wave, probe, detailOpacity, exposure;
 uniform vec2 hub;
 void main(){
+  // Divide after clipping. A vertex behind the lens must not turn the
+  // triangle it belongs to into a solid wedge of haze.
+  float facing=incidence*gl_FragCoord.w;
+  if(local==${CLOUD_SHELL.toFixed(1)}){
+    // Fixed geographic frequencies. The footprint widens with altitude,
+    // individual cells never scale around the aircraft.
+    float orbit=smoothstep(280.,1650.,distanceKm);
+    vec3 banks=texture2D(baseMap,uv*vec2(73.,48.)+vec2(.2,.56)).rgb;
+    vec3 weather=texture2D(baseMap,uv*vec2(9.,6.)+vec2(.56,.25)).rgb;
+    vec3 air=weather*(.32+.68*banks.r);
+    if(orbit<1.){
+      vec3 cells=texture2D(baseMap,uv*vec2(293.,198.)+vec2(.33,.47)).rgb;
+      vec3 localCloud=mix(banks,cells,.41)*(.26+.74*weather.r)*(.30+.70*banks.r);
+      air=mix(localCloud,air,orbit);
+    }
+    float fade=smoothstep(.015,.23,facing);
+    float coverage=exposure*fade*mix(.91,.66,orbit);
+    vec3 light=vec3(.03,.044,.075)*air.r+vec3(.61,.65,.75)*air.g+
+      vec3(.081,.098,.139)*air.b;
+    gl_FragColor=vec4(light*coverage,air.r*coverage);
+    return;
+  }
+  // Near the horizon the eye crosses a long slice of air. Leave the sky
+  // visible through it and hide the silhouette of individual mesh faces.
+  float hazeWidth=mix(.135,.075,smoothstep(300.,1800.,distanceKm));
+  float horizon=smoothstep(.005,hazeWidth,facing);
   vec3 color=texture2D(baseMap,uv).rgb;
   float haze=1.-smoothstep(0.,.48,facing);
   if(local<.5){
@@ -69,11 +98,11 @@ void main(){
     float rim=pow(haze,3.6)*altitude;
     color+=vec3(.095,.195,.31)*rim;
     color+=vec3(.13,.21,.30)*pow(haze,14.)*altitude;
-    gl_FragColor=vec4(color,1.);
+    gl_FragColor=vec4(color,horizon);
     return;
   }
   vec2 edge=min(uv,1.-uv);
-  float alpha=smoothstep(0.,.12,min(edge.x,edge.y));
+  float alpha=horizon*smoothstep(0.,.12,min(edge.x,edge.y));
   if(local>4.5){
     alpha*=smoothstep(35.,105.,distanceKm)*(1.-smoothstep(310.,540.,distanceKm));
     vec3 coast=color*vec3(.86,.91,1.02);
@@ -99,7 +128,10 @@ void main(){
     gl_FragColor=vec4(mix(color*exposure+vec3(.012,.019,.034),vec3(.055,.079,.117),.16+haze*.43),alpha);
     return;
   }
-  alpha*=detailOpacity;
+  // Feather the neighbourhood into the coast on approach. At street
+  // scale keep the same crop as the static arrival map.
+  float radius=length((uv-.5)*2.);
+  alpha*=detailOpacity*mix(1.,1.-smoothstep(.40,1.,radius),smoothstep(6.6,13.,distanceKm));
   if(probe>.5 && distance(uv,hub)<clamp(distanceKm*.00040,.0009,.014)){
     gl_FragColor=vec4(.04,1.,.12,1.);return;
   }
@@ -190,7 +222,7 @@ function createUploader(gl: GL) {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     return texture;
   }
-  function finish() {
+  function finish(samples: number) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(
@@ -199,18 +231,14 @@ function createUploader(gl: GL) {
       gl.LINEAR_MIPMAP_LINEAR
     );
     gl.generateMipmap(gl.TEXTURE_2D);
-    if (ext) {
-      gl.texParameterf(
-        gl.TEXTURE_2D,
-        ext.TEXTURE_MAX_ANISOTROPY_EXT,
-        anisotropy
-      );
+    if (ext && samples > 1) {
+      gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, samples);
     }
   }
-  function upload(bitmap: ImageBitmap) {
+  function upload(bitmap: ImageBitmap, samples = anisotropy) {
     const texture = allocate();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-    finish();
+    finish(samples);
     return texture;
   }
   async function uploadCity(bitmap: ImageBitmap, signal: AbortSignal) {
@@ -260,7 +288,7 @@ function createUploader(gl: GL) {
           strip.close();
         }
       }
-      finish();
+      finish(anisotropy);
       return texture;
     } catch (error) {
       gl.deleteTexture(texture);
@@ -315,6 +343,7 @@ export function createTerrain(canvas: HTMLCanvasElement) {
       'local',
       'solid',
       'detailOpacity',
+      'exposure',
       'wave',
       'hub',
       'probe',
@@ -338,6 +367,7 @@ export function createTerrain(canvas: HTMLCanvasElement) {
   >();
   let earth: WebGLTexture | null = null;
   let current: ReturnType<typeof createEnergyWave> | undefined;
+  let shell: WebGLTexture | null = null;
   let clouds: ReturnType<typeof createCloudDeck> | undefined;
   let opening:
     | {
@@ -354,7 +384,12 @@ export function createTerrain(canvas: HTMLCanvasElement) {
   gl.enableVertexAttribArray(location);
   gl.enable(gl.CULL_FACE);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA,
+    gl.ONE,
+    gl.ONE_MINUS_SRC_ALPHA
+  );
   gl.uniform1i(uniforms.baseMap, 0);
   gl.uniform1i(uniforms.lanes, 1);
 
@@ -394,13 +429,37 @@ export function createTerrain(canvas: HTMLCanvasElement) {
   }
   return {
     async clouds(signal: AbortSignal) {
-      const map = await loadBitmap('/travel-atlas/cloud-deck.webp', signal);
+      let texture: WebGLTexture | null = null;
+      const [volume, skyLayer] = await Promise.allSettled(
+        ['deck', 'shell'].map(name =>
+          loadBitmap('/travel-atlas/cloud-' + name + '.webp', signal)
+        )
+      );
       try {
         signal.throwIfAborted();
-        clouds = createCloudDeck(gl, map);
+        if (volume.status === 'rejected') {
+          throw volume.reason;
+        }
+        if (skyLayer.status === 'fulfilled') {
+          texture = upload(skyLayer.value, 1);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+          await nextUploadFrame();
+          signal.throwIfAborted();
+        }
+        clouds = createCloudDeck(gl, volume.value, texture);
+        shell = texture;
         return clouds.layer;
+      } catch (error) {
+        gl.deleteTexture(texture);
+        throw error;
       } finally {
-        map.close();
+        if (volume.status === 'fulfilled') {
+          volume.value.close();
+        }
+        if (skyLayer.status === 'fulfilled') {
+          skyLayer.value.close();
+        }
       }
     },
     async prepareCurrent(signal: AbortSignal) {
@@ -593,7 +652,14 @@ export function createTerrain(canvas: HTMLCanvasElement) {
         }
       }
     },
-    draw(frame: Frame, width: number, height: number, dpr: number, probe = 0) {
+    draw(
+      frame: Frame,
+      width: number,
+      height: number,
+      dpr: number,
+      probe: number,
+      exposure: number | undefined
+    ) {
       const w = Math.round(width * dpr),
         h = Math.round(height * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -601,11 +667,13 @@ export function createTerrain(canvas: HTMLCanvasElement) {
         canvas.height = h;
         gl.viewport(0, 0, w, h);
       }
-      clouds?.draw(frame, width, height);
+      if (exposure !== undefined) {
+        clouds?.draw(frame, width, height);
+      }
       gl.clear(gl.COLOR_BUFFER_BIT);
       const cam = frame.camera;
       // At city height the Earth fills the entire view. Only flights need the sky pass.
-      if (cam.range > 24 || cam.pitch < 33) {
+      if (cam.range > 24 || cam.pitch < 38) {
         sky.draw(frame, width, height);
       }
       gl.useProgram(p);
@@ -638,15 +706,25 @@ export function createTerrain(canvas: HTMLCanvasElement) {
       if (opening && cam.range > 35 && cam.range < 540) {
         drawMesh(opening.coastGeom, opening.coast, opening.coast, 5);
       }
-      if (cam.range >= 170) {
-        return;
+      if (cam.range < 170) {
+        if (opening) {
+          drawMesh(opening.region, opening.district, opening.district, 2);
+          drawMesh(opening.detail, opening.base, opening.base, 4);
+        }
+        for (const layer of cities.values()) {
+          drawMesh(layer.regionGeom, layer.region, layer.region, 2);
+        }
       }
-      if (opening) {
-        drawMesh(opening.region, opening.district, opening.district, 2);
-        drawMesh(opening.detail, opening.base, opening.base, 4);
-      }
-      for (const layer of cities.values()) {
-        drawMesh(layer.regionGeom, layer.region, layer.region, 2);
+      if (shell && exposure !== undefined && exposure > 0.001) {
+        gl.uniform1f(uniforms.exposure, exposure);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        drawMesh(world, shell, shell, CLOUD_SHELL);
+        gl.blendFuncSeparate(
+          gl.SRC_ALPHA,
+          gl.ONE_MINUS_SRC_ALPHA,
+          gl.ONE,
+          gl.ONE_MINUS_SRC_ALPHA
+        );
       }
       const detail = streetOpacity(cam.range);
       if (detail <= 0) {
@@ -661,6 +739,7 @@ export function createTerrain(canvas: HTMLCanvasElement) {
     },
     destroy() {
       clouds?.destroy();
+      gl.deleteTexture(shell);
       current?.destroy();
       sky.destroy();
       releaseOpening();

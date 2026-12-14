@@ -106,6 +106,43 @@ test('파동이 지평선을 돌아갈 때 보이는 지표만 밝히고 하늘�
   }
 });
 
+function horizonContrast() {
+  const slider = document.querySelector<HTMLInputElement>('[data-timeline]')!;
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-terrain]')!;
+  const probe = document.createElement('canvas');
+  probe.width = 1280;
+  probe.height = 720;
+  const brush = probe.getContext('2d', { willReadFrequently: true })!;
+  return [6.64, 6.7, 6.74, 6.81].map(time => {
+    slider.value = String(time);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    brush.drawImage(canvas, 0, 0, probe.width, probe.height);
+    // The sea below the horizon has no street lights in this part of the descent.
+    const strip = brush.getImageData(280, 0, 720, 350);
+    const peaks: number[] = [];
+    const row = strip.width * 4;
+    for (let x = 0; x < strip.width; x += 15) {
+      let peak = 0;
+      for (let i = row + x * 4 + 2; i < strip.data.length; i += row) {
+        peak = Math.max(peak, Math.abs(strip.data[i] - strip.data[i - row]));
+      }
+      peaks.push(peak);
+    }
+    return peaks.sort((a, b) => a - b)[Math.floor(peaks.length / 2)];
+  });
+}
+
+test('하강 중 하늘과 바다가 한 픽셀 경계에서 끊기지 않는다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(url + '?studio=1');
+  await expect(page.getByRole('main')).toHaveAttribute('data-map', 'ready');
+  const contrast = await page.evaluate(horizonContrast);
+  expect(Math.max(...contrast)).toBeLessThan(32);
+  expect(Math.min(...contrast)).toBeGreaterThan(0);
+});
+
 test('비행 시간이 눈금 사이에 끝나도 검수 막대의 End 키로 도착한다', async ({
   page,
 }) => {

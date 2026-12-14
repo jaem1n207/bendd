@@ -7,6 +7,7 @@ import {
 } from '@/components/travel-atlas/lib/flight';
 import { linkProgram } from '@/components/travel-atlas/lib/gl-program';
 
+const FAR_SAMPLES = 12;
 const VERTEX = `
 attribute vec2 corner;
 varying vec2 screen;
@@ -15,7 +16,8 @@ void main(){screen=corner;gl_Position=vec4(corner,0.,1.);}`;
 const FRAGMENT = `
 precision highp float;
 varying vec2 screen;
-uniform sampler2D deck;
+uniform sampler2D deck, detail;
+uniform float detailGain;
 uniform vec2 axis, lens, tilt, compass, course;
 uniform float travel, crossing, seed, flow;
 
@@ -25,7 +27,7 @@ vec2 tile(float z,vec2 xy){
 }
 vec3 sampleAir(vec3 point){
   float z=clamp(point.z*32.-.5,0.,31.), layer=floor(z);
-  vec2 xy=point.xy/2.13;
+  vec2 xy=point.xy/6.8;
   return mix(texture2D(deck,tile(layer,xy)).rgb,
     texture2D(deck,tile(min(31.,layer+1.),xy)).rgb,fract(z));
 }
@@ -38,8 +40,10 @@ void main(){
     along*compass.x-film.x*compass.y,film.y*tilt.x-tilt.y));
   vec2 origin=vec2(seed*13.7+.18,seed*9.3+.71);
   vec2 normal=vec2(course.y,-course.x);
-  vec2 drift=origin+1.9*travel*course+vec2(.51,.86)*.025*flow+normal*.08;
+  vec2 drift=origin+2.65*travel*course+vec2(.51,.86)*.025*flow+normal*.08;
   vec3 eye=vec3(drift,mix(1.28,-.19,smoothstep(.015,.98,travel)));
+  // Compress the vertical extent so the billows lie in a shallow layer.
+  ray.z*=1.52;
   // Bound the march to the slab. After breaking through, downward rays see the city directly.
   float dz=abs(ray.z)<.001?(ray.z<0.?-.001:.001):ray.z;
   vec2 hit=(vec2(0.,1.)-eye.z)/dz;
@@ -47,25 +51,36 @@ void main(){
   const float jetDepth=.58;
   if(foreground>.5){far=min(far,jetDepth);}else{near=max(near,jetDepth);}
   if(far<=near){gl_FragColor=vec4(0.);return;}
-  float samples=foreground>.5?5.:16.;
+  float samples=foreground>.5?4.:${FAR_SAMPLES.toFixed(1)};
   float stepKm=(far-near)/samples, transmission=1.;
   // Stagger strata along the ray so adjacent layers cannot imprint the same grid.
   float phase=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 scatter=vec3(0.);
-  for(int i=0;i<16;i++){
+  // The two banks bend with the prevailing wind. Compute the horizontal
+  // ray once, instead of projecting every sample into the wind frame.
+  vec2 wind=vec2(dot(ray.xy,course),dot(ray.xy,normal));
+  vec2 start=vec2(dot(drift-origin,course),dot(drift-origin,normal));
+  for(int i=0;i<${FAR_SAMPLES};i++){
     if(float(i)>=samples || transmission<.008){break;}
-    float jitter=.31+.38*fract(phase+float(i)*.618034);
-    vec3 p=eye+ray*(near+(float(i)+jitter)*stepKm);
+    float jitter=.44+.12*fract(phase+float(i)*.618034);
+    float t=near+(float(i)+jitter)*stepKm;
+    vec3 p=eye+ray*t;
+    // Displace the top and base together in the wind frame. Empty cells
+    // still trace to clear sky because the outer slices contain no density.
+    vec2 billow=texture2D(detail,(p.xy+vec2(.31,-.29)*p.z)*.47).rg;
+    p.z+=.095*detailGain*(billow.r-.42);
     vec3 air=sampleAir(p);
     if(air.r<.004){continue;}
-    // Wind shears a winding break through the deck. Its banks stay in the field as the lens turns.
-    vec2 offset=p.xy-origin;
-    float downwind=dot(offset,course), across=dot(offset,normal);
-    float seam=.21*sin(2.6*downwind+.5)+.105*sin(6.7*downwind+seed*3.)+.044*sin(14.*downwind);
-    float banks=smoothstep(.10,.59,abs(across-seam+.14*(air.g-.5)));
-    float scatterStep=1.-exp(-3.2*air.r*mix(.07,1.,banks)*stepKm);
-    vec3 moon=mix(vec3(.084,.116,.176),vec3(.57,.642,.734),pow(air.g,.91));
-    vec3 city=vec3(.24,.132,.068)*air.b*(1.-.65*air.g);
+    vec2 light=air.gb/air.r;
+    air.r*=mix(1.,.44+.98*billow.r,detailGain);
+    light.x=clamp(light.x+detailGain*(billow.g-.30*billow.r)*.40,0.,1.);
+    vec2 at=start+t*wind;
+    float seam=.15*sin(at.x*2.2+.5)+.17*(light.x-.5);
+    float banks=smoothstep(.03,.50,abs(at.y-seam));
+    float fade=1.-smoothstep(2.4,4.8,t);
+    float scatterStep=1.-exp(-4.7*air.r*mix(.12,1.,banks)*fade*stepKm);
+    vec3 moon=mix(vec3(.045,.067,.113),vec3(.58,.69,.84),light.x);
+    vec3 city=vec3(.34,.159,.064)*light.y*(1.-.73*light.x);
     scatter+=transmission*scatterStep*(moon+city);
     transmission*=1.-scatterStep;
   }
@@ -74,7 +89,8 @@ void main(){
 
 export function createCloudDeck(
   gl: WebGLRenderingContext,
-  bitmap: ImageBitmap
+  bitmap: ImageBitmap,
+  detail: WebGLTexture | null
 ) {
   const layer = document.createElement('canvas');
   const brush = layer.getContext('2d');
@@ -106,6 +122,8 @@ export function createCloudDeck(
   const u = Object.fromEntries(
     [
       'deck',
+      'detail',
+      'detailGain',
       'axis',
       'lens',
       'tilt',
@@ -125,8 +143,8 @@ export function createCloudDeck(
       }
       const ratio = Math.min(
         0.6,
-        432 / w,
-        320 / h,
+        400 / w,
+        300 / h,
         Math.floor(gl.drawingBufferWidth / 2) / w,
         gl.drawingBufferHeight / h
       );
@@ -149,6 +167,10 @@ export function createCloudDeck(
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, volume);
       gl.uniform1i(u.deck, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, detail ?? volume);
+      gl.uniform1i(u.detail, 1);
+      gl.uniform1f(u.detailGain, detail ? 1 : 0);
       gl.uniform2f(
         u.axis,
         (2 * axisX(w, h, camera)) / w - 1,

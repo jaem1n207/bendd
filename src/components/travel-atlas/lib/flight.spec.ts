@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import openingSheet from '@/components/travel-atlas/model/opening.json';
 import energySource from '@/components/travel-atlas/model/energy-source.json';
 import { cityCamera } from '@/components/travel-atlas/model/cities';
+import { shellExposure } from '@/components/travel-atlas/lib/flight-atmosphere';
 import { traceRoute } from '@/components/travel-atlas/lib/flight-lights';
 import {
   DESCENT_AT,
@@ -743,6 +744,51 @@ describe('Travel Atlas 비행', () => {
       expect(ratio).toBeLessThan(1.6);
     }
   });
+  it('도시 간 출발 때 첫 1초의 줌과 지표 이동 속도를 제한한다', () => {
+    for (const [from, to] of [
+      [cityCamera('tokyo'), cityCamera('osaka')],
+      [barcelona, cityCamera('london')],
+      [barcelona, cityCamera('singapore')],
+    ]) {
+      const flight = makeFlight(FlightMode.Transfer, from, to);
+      let previous = sampleFlight(flight, 0);
+      let peakZoom = 0,
+        peakPan = 0;
+      const fps = 60;
+      for (let i = 1; i <= fps; i++) {
+        const next = sampleFlight(flight, i / fps);
+        peakZoom = Math.max(
+          peakZoom,
+          fps * Math.log(next.camera.range / previous.camera.range)
+        );
+        peakPan = Math.max(
+          peakPan,
+          (fps * EARTH_KM * separation(previous.camera, next.camera)) /
+            previous.camera.range
+        );
+        previous = next;
+      }
+      expect(peakZoom).toBeLessThan(5.6);
+      expect(peakPan).toBeLessThan(3);
+    }
+  });
+
+  it('순항 구름은 경로를 바꾸는 순간 이어지고 낮은 고도에서는 사라진다', () => {
+    const trip = makeFlight(
+      FlightMode.Transfer,
+      barcelona,
+      cityCamera('singapore')
+    );
+    for (const fraction of [0, 0.24, 0.48, 0.69, 0.74]) {
+      const t = trip.duration * fraction;
+      const opacity = shellExposure(sampleFlight(trip, t));
+      const next = retargetFlight(trip, t, cityCamera('london'));
+      expect(shellExposure(sampleFlight(next, 0))).toBeCloseTo(opacity, 4);
+    }
+    expect(shellExposure(sampleFlight(trip, trip.duration * 0.48))).toBe(1);
+    expect(shellExposure(sampleFlight(trip, trip.duration * 0.82))).toBe(0);
+  });
+
   it('세 항로 모두 상승과 순항 경계에서도 항적이 계속 가속한다', () => {
     for (const [a, b] of [
       [barcelona, cityCamera('london')],

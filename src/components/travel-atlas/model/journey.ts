@@ -23,6 +23,7 @@ import {
   sampleFlight,
   type Frame,
 } from '@/components/travel-atlas/lib/flight';
+import { shellExposure } from '@/components/travel-atlas/lib/flight-atmosphere';
 import type { createTerrain } from '@/components/travel-atlas/lib/terrain';
 import {
   REDUCED_MOTION,
@@ -366,7 +367,11 @@ export function createJourney(
     }
     const f = sampleFlight(flight, elapsed, look);
     // A late download joins at a clear frame, so it never cuts into a running descent.
-    if (pendingDeck && (paused || f.cloudCrossing <= 0.001)) {
+    const cruise = shellExposure(f);
+    if (
+      pendingDeck &&
+      (paused || (f.cloudCrossing <= 0.001 && cruise <= 0.001))
+    ) {
       images.deck = pendingDeck;
       pendingDeck = undefined;
       previousTerrain = undefined;
@@ -415,6 +420,7 @@ export function createJourney(
       terrain &&
       (!old ||
         currentTime !== previousCurrent ||
+        f.follow !== old.follow ||
         f.cloudCrossing !== old.cloudCrossing ||
         f.descentCloudTravel !== old.descentCloudTravel ||
         f.roads !== old.roads ||
@@ -434,7 +440,8 @@ export function createJourney(
         width,
         height,
         Math.min(devicePixelRatio, MAX_DPR),
-        probe
+        probe,
+        images.deck ? cruise : undefined
       );
       previousTerrain = f;
       if (currentTime !== undefined) {
@@ -773,22 +780,6 @@ export function createJourney(
       }
     }
   }
-  async function loadImage(view: 'cloud' | 'wisp', src: string) {
-    const image = new Image();
-    image.src = src;
-    try {
-      await image.decode();
-      if (!life.signal.aborted) {
-        images[view] = image;
-      }
-    } catch {
-      /* A failed illustration must not prevent Skip or navigation. */
-    }
-    if (!life.signal.aborted) {
-      paint();
-      schedule();
-    }
-  }
   async function start() {
     if (starting || life.signal.aborted) {
       return;
@@ -843,8 +834,6 @@ export function createJourney(
           }
         }),
         loadCity(),
-        loadImage('wisp', '/travel-atlas/cloud-wisp.webp'),
-        loadImage('cloud', '/travel-atlas/cloud-bank.webp'),
       ]);
     } catch {
       if (!life.signal.aborted) {

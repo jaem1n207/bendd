@@ -141,6 +141,8 @@ const PAN_SPAN = 0.17;
 type FlightKnot = readonly [time: number, position: number, velocity: number];
 const GROUND_TRACK: readonly FlightKnot[] = [
   [0, 0, 0],
+  [0.04, 0.00081, 0.043],
+  [0.084, 0.0056, 0.207],
   [0.27, 0.089, 0.66],
   [0.5, 0.548, 2.65],
   [0.67, 0.925, 0.83],
@@ -171,6 +173,23 @@ const COAST_DEPARTURE: readonly FlightKnot[] = [
   [1.4, 0.016, 0.0038],
   [2.72, 0.028, 0.027],
   [DESCENT_AT, 0.69, (0.31 * COAST_APPROACH[0][2]) / (TOUCHDOWN - DESCENT_AT)],
+];
+// Optical distance is logarithmic. Ease across the first city blocks before
+// the ground track accelerates, then coast into the rear view.
+const CLIMB_ZOOM: readonly FlightKnot[] = [
+  [0, 0, 0],
+  [0.08, 0.092, 1.73],
+  [0.32, 0.5, 1.55],
+  [0.63, 0.847, 0.72],
+  [1, 1, 0],
+];
+const ORBIT_CLIMB: readonly FlightKnot[] = [
+  [0, 0, 0],
+  [0.015, 0.02055, 2.74],
+  [0.18, 0.47265, 2.74],
+  [0.4, 0.82, 0.8],
+  [0.67, 0.95, 0.3],
+  [1, 1, 0],
 ];
 const GLIDE_ZOOM: readonly FlightKnot[] = [
   [0, 0, 0],
@@ -922,11 +941,15 @@ export function sampleFlight(
     );
     const descent = flightCurve(segment(p, descentAt, airtime), GLIDE_ZOOM);
     const lift = climb * (1 - descent);
-    // Widen with the ground covered: a long departure crosses the city sheet in under a second.
-    const climbPower = mix(1.8, 1, smooth(segment(arc * EARTH_KM, 900, 5500)));
+    const rise = segment(p, 0, CHASE_AT);
+    const widening = mix(
+      flightCurve(rise, CLIMB_ZOOM),
+      flightCurve(rise, ORBIT_CLIMB),
+      smooth(segment(arc * EARTH_KM, 4500, 10800))
+    );
     const high =
       p < descentAt
-        ? mix(departure.range, cruiseRange, climb ** climbPower)
+        ? logMix(departure.range, cruiseRange, widening)
         : logMix(cruiseRange, to.range, descent);
     // Keep the aircraft ahead of the lens through cruise, then meet its ground point.
     const leadInFrame = Math.min(0.09, (high / Math.max(1, peak)) * 0.075);

@@ -311,7 +311,12 @@ export function createEnergyWave(
       gl.bindTexture(gl.TEXTURE_2D, earth);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        gl.ONE_MINUS_SRC_ALPHA,
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA
+      );
       gl.disableVertexAttribArray(vertex);
     },
     destroy() {
