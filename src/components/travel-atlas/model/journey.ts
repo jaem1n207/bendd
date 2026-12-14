@@ -90,6 +90,7 @@ export function createJourney(
     root.querySelectorAll<HTMLButtonElement>('[data-print]')
   );
   const timeline = root.querySelector<HTMLInputElement>('[data-timeline]')!;
+  const ticksPerSecond = 1 / Number(timeline.step);
   const clock = root.querySelector<HTMLOutputElement>('[data-clock]')!;
   const playback = root.querySelector<HTMLButtonElement>('[data-playback]')!;
   const currentToggle = root.querySelector<HTMLButtonElement>(
@@ -338,8 +339,11 @@ export function createJourney(
       root.dataset.roads = f.roads.toFixed(3);
       root.dataset.cloud = f.cloudCrossing.toFixed(3);
       debugDot.style.transform = anchor.style.transform;
-      timeline.max = String(flight.duration);
-      timeline.value = String(elapsed);
+      // A fractional last tick would leave End just short of the arrival.
+      const lastTick = Math.ceil(flight.duration * ticksPerSecond);
+      timeline.max = String(lastTick / ticksPerSecond);
+      timeline.value =
+        elapsed >= flight.duration ? timeline.max : String(elapsed);
       clock.value =
         elapsed.toFixed(2) + ' / ' + flight.duration.toFixed(2) + ' s';
       playback.textContent =

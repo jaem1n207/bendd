@@ -106,6 +106,22 @@ test('파동이 지평선을 돌아갈 때 보이는 지표만 밝히고 하늘�
   }
 });
 
+test('비행 시간이 눈금 사이에 끝나도 검수 막대의 End 키로 도착한다', async ({
+  page,
+}) => {
+  await page.goto(url + '?studio=1');
+  const main = page.getByRole('main');
+  await expect(main).toHaveAttribute('data-map', 'ready');
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.getByRole('button', { name: 'Singapore', exact: true }).click();
+  await expect(main).toHaveAttribute('data-mode', 'transfer');
+  await page.getByRole('slider', { name: '재생 위치' }).press('End');
+  await expect(main).toHaveAttribute('data-mode', 'arrived');
+  await expect(
+    page.getByRole('button', { name: 'Singapore 사진첩 열기' })
+  ).toBeVisible();
+});
+
 test('일반 첫 비행에서만 지표 파동을 준비한다', async ({ page }) => {
   let maps = 0;
   page.on('request', request => {
