@@ -1,6 +1,9 @@
 """Bake a periodic nocturnal stratocumulus deck and its light transmission."""
 
+import argparse
 from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
@@ -27,7 +30,7 @@ def noise(rng, x, y, z, cells):
     return value
 
 
-def deck():
+def deck(renderer):
     rng = np.random.default_rng(173)
     z, y, x = np.indices((LEVELS, SIDE, SIDE), dtype=np.float32)
     x, y, z = (x + 0.5) / SIDE, (y + 0.5) / SIDE, (z + 0.5) / LEVELS
@@ -44,15 +47,10 @@ def deck():
     density = np.clip((shape - 0.31) * 3.5 + np.minimum(0, mantle) - 0.16, 0, 1)
     density *= np.clip(z * 12, 0, 1) * np.clip((1 - z) * 12, 0, 1)
 
-    # March towards the moon and the lit ground once, offline. X/Y wrap, Z opens to air.
-    moon = np.zeros_like(density)
-    for dz in range(1, LEVELS):
-        shifted = np.roll(density[dz:], (-dz, 2 * dz), axis=(1, 2))
-        moon[:-dz] += shifted
-    underside = np.cumsum(density, axis=0)
-    channels = np.stack(
-        (density, np.exp(-0.29 * moon), np.exp(-0.35 * underside)), axis=-1
-    )
+    data = subprocess.run(
+        [renderer], input=density.astype(np.float32).tobytes(), stdout=subprocess.PIPE, check=True
+    ).stdout
+    channels = np.frombuffer(data, dtype=np.float32).reshape(LEVELS, SIDE, SIDE, 3)
     tiles = np.clip(np.rint(channels * 255), 0, 255).astype(np.uint8)
     # A one-texel gutter gives hardware bilinear filtering a periodic neighbour on all sides.
     tiles = np.pad(tiles, ((0, 0), (1, 1), (1, 1), (0, 0)), mode="wrap")
@@ -66,6 +64,14 @@ def deck():
 
 
 if __name__ == "__main__":
-    Image.fromarray(deck()).save(
-        ROOT / "public/travel-atlas/cloud-deck.webp", lossless=True, method=6
-    )
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cuda", action="store_true")
+    args = parser.parse_args()
+    source = Path(__file__).parent / "renderer/clouds.cu"
+    compiler = ["nvcc"] if args.cuda else ["c++", "-x", "c++"]
+    with TemporaryDirectory() as tmp:
+        renderer = Path(tmp) / "clouds"
+        subprocess.run([*compiler, "-O3", "-std=c++17", source, "-o", renderer], check=True)
+        Image.fromarray(deck(renderer)).save(
+            ROOT / "public/travel-atlas/cloud-deck.webp", lossless=True, method=6
+        )

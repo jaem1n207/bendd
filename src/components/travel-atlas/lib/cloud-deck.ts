@@ -47,13 +47,14 @@ void main(){
   const float jetDepth=.58;
   if(foreground>.5){far=min(far,jetDepth);}else{near=max(near,jetDepth);}
   if(far<=near){gl_FragColor=vec4(0.);return;}
-  float samples=foreground>.5?5.:clamp(ceil((far-near)*4.8),10.,20.);
+  float samples=foreground>.5?5.:16.;
   float stepKm=(far-near)/samples, transmission=1.;
-  // A fixed subpixel offset breaks up grazing-angle sampling bands without flickering on rewind.
-  float jitter=.46+.08*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  // Stagger strata along the ray so adjacent layers cannot imprint the same grid.
+  float phase=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 scatter=vec3(0.);
-  for(int i=0;i<20;i++){
+  for(int i=0;i<16;i++){
     if(float(i)>=samples || transmission<.008){break;}
+    float jitter=.31+.38*fract(phase+float(i)*.618034);
     vec3 p=eye+ray*(near+(float(i)+jitter)*stepKm);
     vec3 air=sampleAir(p);
     if(air.r<.004){continue;}

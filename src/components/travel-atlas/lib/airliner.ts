@@ -1,5 +1,3 @@
-import { buildAirframe } from '@/components/travel-atlas/lib/airframe';
-import { RAD } from '@/components/travel-atlas/lib/flight';
 import { linkProgram } from '@/components/travel-atlas/lib/gl-program';
 
 const HALF_PLATE = 24;
@@ -23,6 +21,7 @@ varying vec3 pos,n,surface;
 varying float material;
 uniform vec3 key;
 uniform float exposure;
+uniform vec3 zenith;
 float band(float x,float a,float b,float feather){
   return smoothstep(a-feather,a,x)*(1.-smoothstep(b,b+feather,x));
 }
@@ -68,17 +67,53 @@ void main(){
   float fresnel=pow(1.-max(dot(N,V),0.),3.4);
   float glint=pow(max(dot(N,normalize(key+V)),0.),49.);
   vec3 reflection=reflect(-V,N);
-  float facet=dot(reflection,normalize(vec3(-.18,.94,-.28)));
-  float horizon=exp(-abs(facet-.04)*9.);
+  // Reflect the horizon in world space as the camera turns under the wings.
+  float facet=dot(reflection,zenith);
+  float horizon=exp(-abs(facet-.04)*12.);
   float softbox=exp(-abs(facet-.46)*4.0)*(.35+.65*max(0.,dot(reflection,key)));
-  vec3 env=horizon*vec3(.35,.38,.43)+softbox*vec3(.27,.32,.40);
-  vec3 light=vec3(.18,.21,.27)+vec3(.96,.83,.66)*keyLight+vec3(.10,.15,.20)*max(N.y,0.);
+  vec3 env=horizon*vec3(.42,.46,.55)+softbox*vec3(.27,.32,.40);
+  env+=vec3(.21,.105,.04)*max(0.,-facet);
+  float up=dot(N,zenith);
+  float root=exp(-abs(abs(pos.x)-2.)*1.7)*band(pos.z,-6.,3.,1.5);
+  float pylon=exp(-abs(abs(pos.x)-6.15))*band(pos.z,-2.,2.,1.)*max(0.,-up);
+  float contact=1.-.37*root-.45*pylon;
+  vec3 light=vec3(.18,.21,.27)+vec3(.96,.83,.66)*keyLight+vec3(.10,.15,.20)*max(up,0.);
+  light+=vec3(.20,.10,.044)*max(0.,-up);
   vec3 reflected=base*light+(metal+.17)*env+metal*glint*vec3(.91,.80,.68)+fresnel*vec3(.24,.30,.36);
-  vec3 color=exposure*reflected+emission*base;
+  vec3 color=exposure*contact*reflected+emission*base;
   gl_FragColor=vec4(color,1.);
 }`;
 
-export function createAirliner(onContextLost: (event: Event) => void) {
+export async function loadAircraft(signal: AbortSignal) {
+  const response = await fetch('/travel-atlas/aircraft.wasm', { signal });
+  if (!response.ok) {
+    throw new Error('Aircraft module unavailable');
+  }
+  const { instance } = await WebAssembly.instantiate(
+    await response.arrayBuffer(),
+    { math: { sin: Math.sin, cos: Math.cos } }
+  );
+  const { memory, build, points, elements, count, render } = instance.exports;
+  if (
+    !(memory instanceof WebAssembly.Memory) ||
+    typeof build !== 'function' ||
+    typeof points !== 'function' ||
+    typeof elements !== 'function' ||
+    typeof count !== 'function' ||
+    typeof render !== 'function'
+  ) {
+    throw new Error('Invalid aircraft renderer');
+  }
+  const vertices = new Float32Array(memory.buffer, build(), points() * 7);
+  const indices = new Uint16Array(memory.buffer, elements(), count());
+  const frame = new Float32Array(memory.buffer, render(0, 0, 0, 0, 0), 17);
+  return { vertices, indices, frame, pose: render };
+}
+
+export function createAirliner(
+  onContextLost: (event: Event) => void,
+  aircraft: Awaited<ReturnType<typeof loadAircraft>>
+) {
   const canvas = document.createElement('canvas');
   canvas.dataset.airframe = 'twinjet';
   const context = canvas.getContext('webgl', {
@@ -95,8 +130,11 @@ export function createAirliner(onContextLost: (event: Event) => void) {
   const gl = context;
   canvas.addEventListener('webglcontextlost', onContextLost);
   const program = linkProgram(gl, VERTEX, FRAGMENT);
-  const vertices = buildAirframe(),
-    buffer = gl.createBuffer();
+  const { vertices, indices, frame, pose } = aircraft;
+  const buffer = gl.createBuffer(),
+    indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
@@ -113,7 +151,8 @@ export function createAirliner(onContextLost: (event: Event) => void) {
   const matrix = gl.getUniformLocation(program, 'view'),
     key = gl.getUniformLocation(program, 'key'),
     exposure = gl.getUniformLocation(program, 'exposure');
-  const basis = new Float32Array(9);
+  const basis = frame.subarray(0, 9);
+  const zenith = gl.getUniformLocation(program, 'zenith');
   function render(
     span: number,
     ratio: number,
@@ -128,53 +167,25 @@ export function createAirliner(onContextLost: (event: Event) => void) {
       canvas.width = canvas.height = pixels;
       gl.viewport(0, 0, pixels, pixels);
     }
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw),
-      e = Math.sin(angle),
-      h = Math.cos(angle);
-    const b = Math.sin(bank),
-      a = Math.cos(bank);
-    // Roll about the fuselage, yaw about local up, then pitch the observing lens.
-    basis.set([
-      a * c,
-      -b * h - a * s * e,
-      -a * s * h + b * e,
-      b * c,
-      a * h - b * s * e,
-      -b * s * h - a * e,
-      s,
-      c * e,
-      c * h,
-    ]);
+    pose(yaw, angle, bank, bearing, eye);
     gl.uniformMatrix3fv(matrix, false, basis);
-    const azimuth = (63 - bearing) * RAD,
-      altitude = 0.32;
-    const across = Math.sin(azimuth) * Math.cos(altitude),
-      along = Math.cos(azimuth) * Math.cos(altitude),
-      up = Math.sin(altitude);
-    gl.uniform3f(key, across, up * h + along * e, along * h - up * e);
-    // The windows and navigation lamps stay lit as the eye adapts to the airframe.
-    gl.uniform1f(exposure, 0.3 + 0.7 * eye * (2 - eye));
+    gl.uniform3f(key, frame[9], frame[10], frame[11]);
+    gl.uniform1f(exposure, frame[12]);
+    gl.uniform3f(zenith, 0, Math.cos(angle), -Math.sin(angle));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 7);
+    gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
     return canvas;
   }
   function outlet(side: number, plate: number) {
-    const x = 6.15 * side,
-      y = -1.72,
-      z = -2.72;
-    const depth = basis[2] * x + basis[5] * y + basis[8] * z;
-    const scale = plate / (2 * HALF_PLATE * (1 + depth / EYE_DISTANCE));
-    return {
-      x: (basis[0] * x + basis[3] * y + basis[6] * z) * scale,
-      y: -(basis[1] * x + basis[4] * y + basis[7] * z) * scale,
-    };
+    const offset = side < 0 ? 13 : 15;
+    return { x: frame[offset] * plate, y: frame[offset + 1] * plate };
   }
   return {
     render,
     outlet,
     destroy() {
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      gl.deleteBuffer(indexBuffer);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();

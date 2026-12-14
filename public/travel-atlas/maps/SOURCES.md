@@ -55,7 +55,7 @@ FFmpeg와 위의 Python 환경에서 두 2K HDR 원본을 같은 색으로 재�
 python scripts/travel-atlas/prepare_sky.py industrial_sunset_02_puresky_2k.hdr kloppenheim_02_puresky_2k.hdr public/travel-atlas/blue-hour.webp
 ```
 
-하강에 사용하는 [구름 밀도장](../cloud-deck.webp)은 고정된 시드로 생성한 128×128×32 표본입니다. 세 채널에 구름 밀도, 달빛 투과율, 지면 쪽 투과율을 담았습니다. 같은 Python 환경에서 아래 명령으로 재생성할 수 있습니다.
+하강에 사용하는 [구름 밀도장](../cloud-deck.webp)은 고정된 시드로 생성한 128×128×32 표본입니다. 세 채널에 구름 밀도, 달빛 투과율, 지면 쪽 투과율을 담았습니다. 같은 Python 환경과 C++17 컴파일러로 아래 명령을 실행합니다. NVIDIA GPU와 nvcc가 있으면 `--cuda`로 같은 조명 계산을 GPU에서 실행할 수 있습니다.
 
 ```sh
 python scripts/travel-atlas/prepare_clouds.py

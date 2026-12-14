@@ -782,9 +782,14 @@ export function createJourney(
     booted = false;
     schedule();
     try {
-      const [{ createTerrain }, { createAirliner }] = await Promise.all([
+      const [{ createTerrain }, jet] = await Promise.all([
         import('@/components/travel-atlas/lib/terrain'),
-        import('@/components/travel-atlas/lib/airliner'),
+        import('@/components/travel-atlas/lib/airliner').then(
+          async ({ loadAircraft, createAirliner }) => {
+            const aircraft = await loadAircraft(life.signal);
+            return () => createAirliner(contextLost, aircraft);
+          }
+        ),
       ]);
       if (life.signal.aborted) {
         return;
@@ -797,7 +802,7 @@ export function createJourney(
         return;
       }
       terrain = createTerrain(canvas);
-      images.jet = createAirliner(contextLost);
+      images.jet = jet();
       if (boarding) {
         paint();
       }
