@@ -30,7 +30,7 @@ varying vec2 screen;
 const float R=${EARTH_KM.toFixed(1)}, PI=3.14159265, scaleKm=${START_SCALE_KM.toFixed(3)}, rate=${SPREAD_RATE.toFixed(8)};
 uniform vec3 hub;
 uniform vec2 axis, lens, tilt, compass, eyeLat, aim;
-uniform float rangeKm, clock, meshLimb, auroraHeight;
+uniform float rangeKm, gain, clock, meshLimb, auroraHeight;
 uniform sampler2D circuits, globe;
 uniform vec3 citySheet, districtSheet, coastSheet;
 uniform float eyeLon;
@@ -150,7 +150,7 @@ void main(){
   float distanceKm=2.*R*asin(min(1.,length(offset)/(2.*R)));
   float age=clock-reached(distanceKm);
   float release=smoothstep(-.27,0.,clock);
-  float finish=fadeOut()*smoothstep(meshLimb,2.*meshLimb,incidence);
+  float finish=gain*fadeOut()*smoothstep(meshLimb,2.*meshLimb,incidence);
   vec3 normal=vec3(hub.xy/R,1.+hub.z/R);
   vec3 east=normalize(cross(vec3(0.,eyeLat.x,eyeLat.y),normal));
   vec2 tangent=vec2(dot(offset,east),dot(offset,cross(normal,east)));
@@ -230,6 +230,7 @@ export function createEnergyWave(
       'aim',
       'eyeLon',
       'rangeKm',
+      'gain',
       'clock',
       'meshLimb',
       'auroraHeight',
@@ -249,7 +250,8 @@ export function createEnergyWave(
       h: number,
       time: number,
       look: Look,
-      earth: WebGLTexture | null
+      earth: WebGLTexture | null,
+      gain: number
     ) {
       const lat = cam.lat * RAD,
         deltaLat = (source.lat - cam.lat) * RAD,
@@ -293,6 +295,7 @@ export function createEnergyWave(
       const clock = time - RELEASE;
       const radius =
         START_SCALE_KM * Math.expm1(SPREAD_RATE * Math.max(0, clock));
+      gl.uniform1f(u.gain, gain);
       gl.uniform1f(u.clock, clock);
       gl.uniform1f(
         u.auroraHeight,

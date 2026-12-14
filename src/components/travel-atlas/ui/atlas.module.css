@@ -104,9 +104,8 @@
   left: 50%;
   bottom: auto;
   right: auto;
-  width: max(100%, 150cqh);
-  height: auto;
-  aspect-ratio: 3/2;
+  width: calc(100cqh * 2048 / 768);
+  height: 125cqh;
   transform: translate(-50%, -55%);
   background-size: 100% 100%;
   visibility: hidden;
@@ -266,11 +265,11 @@
     inset 0 0 5px hsl(var(--peach) / 0.45);
 }
 .marker i:nth-child(2) {
-  transform: scale(calc(0.8 + 0.71 * var(--touch, 1)));
+  transform: scale(1.51);
   opacity: 0.57;
 }
 .marker i:nth-child(3) {
-  transform: scale(calc(0.75 + 1.38 * var(--touch, 1)));
+  transform: scale(2.13);
   opacity: 0.28;
 }
 .marker b {
@@ -343,6 +342,7 @@
   display: none;
 }
 button.boardFace {
+  pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -480,16 +480,12 @@ button.boardFace {
   height: 18px;
   box-shadow: 0 0 0 1px hsl(var(--black) / 0.4);
 }
-.atlas[data-mode='arrived'] .board {
-  pointer-events: auto;
-}
 @media (hover: hover) and (pointer: fine) {
   .boardFace:hover .boardHead b {
     color: hsl(var(--cream));
   }
 }
 .boardFace:active .boardHead b {
-  transform: translateY(1px);
   box-shadow: inset 0 1px 3px hsl(var(--black));
 }
 .reel {
@@ -716,7 +712,7 @@ button.boardFace {
   z-index: 3;
   left: var(--edge);
   right: var(--edge);
-  bottom: max(45px, calc(27px + env(safe-area-inset-bottom)));
+  bottom: calc(46px + env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: 20px;
@@ -843,13 +839,20 @@ button.boardFace {
 .credit {
   position: absolute;
   z-index: 3;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: env(safe-area-inset-bottom);
+  display: flex;
+  align-items: center;
+  gap: 5px;
   right: var(--edge);
   color: hsl(var(--dim));
   font-size: 10px;
   line-height: 1.25;
 }
 .credit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   color: inherit;
   text-decoration: underline;
   text-decoration-color: hsl(var(--dim) / 0.48);
@@ -928,9 +931,7 @@ button.boardFace {
     --anchor: 48.5cqh;
     min-height: 570px;
   }
-  .still {
-    width: max(100%, 174cqh);
-  }
+
   .header {
     top: max(13px, env(safe-area-inset-top));
   }
@@ -991,7 +992,6 @@ button.boardFace {
     height: 14px;
   }
   .deck {
-    bottom: max(42px, calc(25px + env(safe-area-inset-bottom)));
     gap: 9px;
   }
   .status,
@@ -1071,7 +1071,6 @@ button.boardFace {
     padding: 2px;
   }
   .deck {
-    bottom: 26px;
     display: flex;
     justify-content: space-between;
   }

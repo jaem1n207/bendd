@@ -182,7 +182,7 @@ test('검수 화면에서 지표 파동을 켜고 끄면 같은 프레임이 복
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
 });
 
-test('첫 암전에서 파동 지도를 기다리는 동안에도 Skip은 즉시 도착한다', async ({
+test('파동 지도가 지연돼도 비행을 시작하고 Skip으로 즉시 도착한다', async ({
   page,
 }) => {
   let release!: () => void;
@@ -205,7 +205,9 @@ test('첫 암전에서 파동 지도를 기다리는 동안에도 Skip은 즉시
         await new Promise(requestAnimationFrame);
       }
     });
-    await expect(main).toHaveAttribute('data-elapsed', '0.000');
+    await expect
+      .poll(async () => Number(await main.getAttribute('data-elapsed')))
+      .toBeGreaterThan(0);
     await page.getByRole('button', { name: '비행 건너뛰기' }).click();
     await expect(main).toHaveAttribute('data-mode', 'arrived');
   } finally {
@@ -998,6 +1000,22 @@ test('확대 중 인화지를 짚어도 같은 크롭과 테두리에서 이어�
   expect((await paper.boundingBox())!.height).toBeLessThan(before.height * 1.1);
   await page.mouse.up();
   await page.keyboard.press('Escape');
+});
+
+test('마지막 도착 글자가 정착하면 사진을 기다리지 않고 안내판을 조작한다', async ({
+  page,
+}) => {
+  await page.goto(url + '?studio=1');
+  await expect(page.getByRole('main')).toHaveAttribute('data-map', 'ready');
+  const slider = page.getByRole('slider', { name: '재생 위치' });
+  await slider.fill('9.06');
+  const board = page.locator('[data-station]');
+  await board.click();
+  await expect(board).toHaveAttribute('data-station', 'Airport');
+  await slider.fill('11.4');
+  await expect(board).toHaveAttribute('data-station', 'Airport');
+  await slider.fill('8.7');
+  await expect(board).toHaveCount(0);
 });
 
 test('모바일 인화지 확대 중에도 현재 위치에서 다음 장을 넘긴다', async ({

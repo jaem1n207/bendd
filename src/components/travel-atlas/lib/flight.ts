@@ -33,6 +33,7 @@ export interface Flight {
   levelTime?: number;
   diversion?: Diversion;
   wakeAt?: number;
+  afterglow?: { time: number; age: number };
   boarding?: { pan: readonly FlightKnot[]; trim: number };
   trail?: TrailLeg[];
 }
@@ -87,6 +88,7 @@ interface TrailLeg extends RouteGeometry {
   age: number;
 }
 
+const AFTERGLOW_SECONDS = 0.55;
 export const TRAIL_SECONDS = 0.85;
 const MAX_FRAME_SECONDS = 1 / 20;
 export function flightStep(seconds: number) {
@@ -149,7 +151,7 @@ const GROUND_TRACK: readonly FlightKnot[] = [
 const COAST_APPROACH: readonly FlightKnot[] = [
   [0, 0, 3.06],
   [0.42, 0.88, 0.78],
-  [0.68, 0.988, 0.14],
+  [0.68, 0.988, 0.1],
   [1, 1, 0],
 ];
 // Seconds, fraction of the frame width, widths per second. Once the jet
@@ -324,6 +326,9 @@ export function retargetFlight(
       end: current.routeTravel,
       age: 0,
     });
+  }
+  if (current.aurora) {
+    next.afterglow = { time: current.aurora.time, age: current.aurora.age };
   }
   if (current.clarity < 1) {
     next.wakeAt = (flight.wakeAt ?? 0) + at;
@@ -780,6 +785,15 @@ export function sampleFlight(
   let camera = to;
   let bank = 0,
     approachLight = 0;
+  const time = (flight.afterglow?.time ?? 0) + seconds;
+  const age = flight.afterglow ? flight.afterglow.age + seconds : 0;
+  const aurora =
+    (mode === FlightMode.Wake || flight.afterglow) &&
+    time >= IGNITION_AT &&
+    time < DESCENT_AT &&
+    age < AFTERGLOW_SECONDS
+      ? { time, age, gain: 1 - smooth(age / AFTERGLOW_SECONDS) }
+      : undefined;
   const wakeTime =
     mode === FlightMode.Wake
       ? seconds
@@ -821,13 +835,13 @@ export function sampleFlight(
     const acquire = smooth(segment(t, 2.9, WAKE_CHASE_AT));
     const release = smooth(segment(t, 6.22, 7.54));
     const coastalPitch = mix(8, 30, smooth(segment(t, 0.35, 1.65)));
-    const focus = mix(routeTravel, 1 - 0.4 * remaining, release);
-    const position = greatCircle(DEPARTURE, to, focus);
+    // Keep the lens over the aircraft as the ground rotates into its final heading.
+    const position = greatCircle(DEPARTURE, to, routeTravel);
     // Orbit around the flight path. The same lens keeps the ground and jet
     // together while the broadside angle closes to the local course.
     const turn = smooth(segment(t, 0.28, WAKE_CHASE_AT));
     const bearing = courseAt(position, to) - PASS_ANGLE * (1 - turn);
-    const approachBearing = mix(9, to.bearing, descent);
+    const align = smooth(segment(t, 6.22, 7.85));
     follow = acquire * (1 - release);
     tracking = 1;
     steer = smooth(segment(t, 1.5, 2.9)) * (1 - smooth(segment(t, 6.99, 7.77)));
@@ -835,7 +849,7 @@ export function sampleFlight(
       ...position,
       range,
       pitch: mix(mix(coastalPitch, CHASE_PITCH, acquire), to.pitch, release),
-      bearing: turnTowards(bearing, approachBearing, release),
+      bearing: turnTowards(bearing, to.bearing, align),
       framing: CHASE_FRAMING * follow,
       trim: 0,
       lateral: 0,
@@ -947,7 +961,7 @@ export function sampleFlight(
         flight.lead && seconds < TURN_SECONDS
           ? greatCircle(departure, sight, smooth(seconds / TURN_SECONDS))
           : sight;
-      position = greatCircle(coast, head, follow);
+      position = greatCircle(coast, head, pursuit);
     }
     steer = lift;
     camera = {
@@ -1033,6 +1047,7 @@ export function sampleFlight(
     planeSize: AIRLINER_SPAN,
     roads,
     wave,
+    aurora,
     pin,
     board,
     photos,

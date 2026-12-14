@@ -431,7 +431,15 @@ export function createTerrain(canvas: HTMLCanvasElement) {
       time: number,
       look: Look
     ) {
-      current?.draw(frame.camera, width, height, time, look, earth);
+      current?.draw(
+        frame.camera,
+        width,
+        height,
+        time,
+        look,
+        earth,
+        frame.aurora?.gain ?? 0
+      );
       gl.useProgram(p);
     },
     async opening(

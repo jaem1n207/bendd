@@ -43,6 +43,48 @@ class CapturedPath {
 }
 
 describe('Travel Atlas 비행', () => {
+  it('최종 접근 때 목적지를 지나쳐 되돌아오거나 기체가 다시 옆으로 흐르지 않는다', () => {
+    for (const flight of [
+      makeFlight(FlightMode.Wake, barcelona, barcelona),
+      makeFlight(FlightMode.Transfer, barcelona, cityCamera('singapore')),
+    ]) {
+      const wake = flight.mode === FlightMode.Wake;
+      const start = wake ? 6.22 : flight.duration * 0.645;
+      const end = wake ? 8.02 : flight.duration * 0.845;
+      let last = Infinity,
+        travel = 0;
+      for (let i = 0; i <= 180; i++) {
+        const f = sampleFlight(flight, start + ((end - start) * i) / 180);
+        const head = routePoint(f, f.routeTravel);
+        const x = Math.abs(
+          project(head, f.camera, 1280, 720, head.altitude).x - 640
+        );
+        expect(x).toBeLessThanOrEqual(last + 0.001);
+        expect(f.routeTravel).toBeGreaterThanOrEqual(travel);
+        expect(f.routeTravel).toBeLessThanOrEqual(1);
+        last = x;
+        travel = f.routeTravel;
+      }
+    }
+  });
+
+  it('재선택 때 진행 중인 파동의 시간과 밝기를 이어받고 한 번만 감쇠한다', () => {
+    const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
+    const next = retargetFlight(wake, 2.85, cityCamera('london'));
+    expect(sampleFlight(next, 0).aurora).toEqual(
+      sampleFlight(wake, 2.85).aurora
+    );
+    const fading = sampleFlight(next, 0.18).aurora;
+    expect(fading?.time).toBeCloseTo(3.03);
+    expect(fading?.gain).toBeGreaterThan(0);
+    expect(fading?.gain).toBeLessThan(1);
+    const last = retargetFlight(next, 0.18, cityCamera('singapore'));
+    expect(sampleFlight(last, 0).aurora).toEqual(fading);
+    expect(sampleFlight(last, 0.6).aurora).toBeUndefined();
+    expect(
+      sampleFlight(retargetFlight(wake, 1, cityCamera('london')), 0.8).aurora
+    ).toBeUndefined();
+  });
   it('탑승권이 닿은 화면 좌표에서 같은 여객기가 출발해 원래 선회에 합류한다', () => {
     const direct = makeFlight(FlightMode.Wake, barcelona, barcelona);
     for (const [width, height] of [

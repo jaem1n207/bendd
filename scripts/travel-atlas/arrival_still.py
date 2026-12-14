@@ -24,22 +24,31 @@ def sample(im, layer, lng, lat):
 
 
 def bake(city, sheet):
-    w, h = 1152, 768
+    # Project with the live 50° vertical FOV. Overscan covers wide screens and the
+    # portrait anchor offset without scaling any geographic features.
+    w, h, viewport = 2048, 960, 768
     lon, focus = np.radians(sheet["pin"])
     pitch, yaw = np.radians([42, 27])
     lens = 1 / np.tan(np.radians(25))
     y, x = np.mgrid[0:h, 0:w]
-    right = (x - w * 0.5) * 2 / h / lens
-    vertical = (h * 0.55 - y) * 2 / h / lens
+    right = (x + 0.5 - w * 0.5) * 2 / viewport / lens
+    vertical = (h * 0.55 - y - 0.5) * 2 / viewport / lens
     along = np.cos(pitch) + vertical * np.sin(pitch)
     up = -np.sin(pitch) + vertical * np.cos(pitch)
-    distance = -6.6 * np.sin(pitch) / np.minimum(up, -0.001)
+    # Nearest ray/sphere intersection, in the local east/north/up basis.
+    radius = 6371
+    height = 6.6 * np.sin(pitch)
+    offset = -6.6 * np.cos(pitch)
+    b = offset * along + (radius + height) * up
+    c = offset**2 + height * (2 * radius + height)
+    distance = c / (-b + np.sqrt(b**2 - (1 + right**2 + vertical**2) * c))
     n0 = along * distance - 6.6 * np.cos(pitch)
     e0 = right * distance
     east = e0 * np.cos(yaw) + n0 * np.sin(yaw)
     north = n0 * np.cos(yaw) - e0 * np.sin(yaw)
-    lng = lon + east / 6371 / np.cos(focus)
-    lat = focus + north / 6371
+    radial = radius + height + up * distance
+    lng = lon + np.arctan2(east, radial * np.cos(focus) - north * np.sin(focus))
+    lat = np.arcsin((radial * np.sin(focus) + north * np.cos(focus)) / radius)
 
     def read(name):
         return np.array(
@@ -50,8 +59,11 @@ def bake(city, sheet):
     base, alpha = sample(read(""), sheet, lng, lat)
     lanes, _ = sample(read("-lanes"), sheet, lng, lat)
     intensity = lanes[:, :, :1] / 255
-    warm = np.array([239, 177, 115])
-    color = (base * 1.14 + intensity * 0.86 * warm) * alpha + region * (1 - alpha)
+    level = np.clip((intensity - 0.14) / 0.48, 0, 1)
+    warm = np.array([0.52, 0.49, 0.52])
+    warm = warm + (np.array([1, 0.64, 0.32]) - warm) * level**2 * (3 - 2 * level)
+    macro = (np.array([0.018, 0.033, 0.056]) + np.minimum(region / 255, 0.4) * 0.23) * 255
+    color = (base * 1.14 + intensity * 0.86 * warm * 255) * alpha + macro * (1 - alpha)
     Image.fromarray(np.uint8(np.clip(color, 0, 255))).save(
         MAPS / f"{city}-still.webp", quality=81
     )

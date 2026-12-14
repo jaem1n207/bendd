@@ -71,13 +71,16 @@ function flapLetter(name: string, slot: number, turn: number) {
 
 export function createJourney(
   root: HTMLElement,
-  onState: (id: CityId, mode: FlightMode) => void
+  onState: (id: CityId, mode: FlightMode) => void,
+  onBoardReady: (ready: boolean) => void
 ) {
   const canvas = root.querySelector<HTMLCanvasElement>('[data-terrain]')!;
   const sky = root.querySelector<HTMLCanvasElement>('[data-lights]')!;
   const surface = root.querySelector<HTMLElement>('[data-look-surface]')!;
   const anchor = root.querySelector<HTMLElement>('[data-anchor]')!;
   const pin = root.querySelector<HTMLElement>('[data-marker]')!;
+  const rings = pin.querySelectorAll('i');
+  let boardReady = false;
   const pinBody = pin.querySelector<HTMLElement>('[data-pin-body]')!;
   const board = root.querySelector<HTMLElement>('[data-board]')!;
   const glyphs = Array.from(
@@ -119,6 +122,8 @@ export function createJourney(
   let lights = openingLights(params);
   let currentRequest: AbortController | undefined;
   let currentReady = false;
+  let waveJoin = 0;
+  const joinSeconds = 0.32;
   const studio = entry.studio;
   let flight = makeFlight(
     entry.arrived ? FlightMode.Arrived : FlightMode.Wake,
@@ -193,6 +198,7 @@ export function createJourney(
       await terrain.prepareCurrent(controller.signal);
       controller.signal.throwIfAborted();
       currentReady = true;
+      waveJoin = !paused && elapsed >= IGNITION_AT ? elapsed : 0;
     } catch {
       if (controller.signal.aborted) {
         return;
@@ -265,7 +271,8 @@ export function createJourney(
       'px)';
     if (f.pin !== previousUI?.pin) {
       pin.style.opacity = String(f.pin);
-      pin.style.setProperty('--touch', String(f.pin));
+      rings[1].style.transform = 'scale(' + (0.8 + 0.71 * f.pin) + ')';
+      rings[2].style.transform = 'scale(' + (0.75 + 1.38 * f.pin) + ')';
       pinBody.style.transform =
         'translateY(' +
         (1 - f.pin) * 10 +
@@ -278,6 +285,7 @@ export function createJourney(
       board.style.opacity = String(easeOut(clamp(f.board * 4)));
       board.style.transform =
         'translate(-50%,' + (1 - easeOut(clamp(f.board * 3))) * 8 + 'px)';
+      let settled = true;
       glyphs.forEach((glyph, i) => {
         if (i >= name.length) {
           glyph.textContent = '';
@@ -285,6 +293,7 @@ export function createJourney(
           return;
         }
         const phase = clamp((f.board * 1.55 - i * 0.055) / 0.82);
+        settled &&= phase === 1;
         const step = phase * FLAP_TURNS;
         const turn = Math.floor(step);
         const letter = flapLetter(name, i, phase === 0 ? 0 : turn + 1);
@@ -302,6 +311,10 @@ export function createJourney(
           flap.style.transform = 'rotateX(' + -90 * (step - turn) + 'deg)';
         }
       });
+      if (boardReady !== settled) {
+        boardReady = settled;
+        onBoardReady(settled);
+      }
     }
     if (f.photos !== previousUI?.photos) {
       cards.forEach((card, i) => {
@@ -360,13 +373,14 @@ export function createJourney(
     const currentTime =
       lights === OpeningLights.Wave &&
       currentReady &&
-      mode === FlightMode.Wake &&
-      elapsed >= IGNITION_AT &&
-      elapsed < DESCENT_AT
-        ? elapsed
+      mode !== FlightMode.Arrived
+        ? f.aurora?.time
         : undefined;
-    if (currentTime !== undefined) {
-      f.wave = -1;
+    if (currentTime !== undefined && f.aurora) {
+      f.aurora.gain *= easeOut(clamp((currentTime - waveJoin) / joinSeconds));
+      if (f.aurora.gain === 1 || f.aurora.age > 0) {
+        f.wave = -1;
+      }
     }
     if (
       openingReady &&
@@ -465,7 +479,7 @@ export function createJourney(
         }
         const cells = cities[id].name.length;
         if (
-          f.board < 1 &&
+          !boardReady &&
           Math.floor(f.board * cells) > Math.floor(previousFrame.board * cells)
         ) {
           audio.click();
@@ -480,7 +494,7 @@ export function createJourney(
     if (mode !== FlightMode.Wake) {
       return mode === FlightMode.Transfer && !images.jet ? 0 : flight.duration;
     }
-    if (!images.jet || !openingReady || (elapsed === 0 && currentRequest)) {
+    if (!images.jet || !openingReady) {
       return 0;
     }
     return readyCity === id ? flight.duration : DESCENT_AT;
@@ -884,12 +898,7 @@ export function createJourney(
     select,
     skip: landNow,
     strikeFlap() {
-      if (
-        sound &&
-        mode === FlightMode.Arrived &&
-        !document.hidden &&
-        !reduced.matches
-      ) {
+      if (sound && boardReady && !document.hidden && !reduced.matches) {
         audio.click();
       }
     },
@@ -911,6 +920,7 @@ export function createJourney(
       resetLook();
       audio.clear();
       paused = true;
+      waveJoin = 0;
       elapsed = Math.min(flight.duration, Math.max(0, value));
       updateState(
         elapsed >= flight.duration ? FlightMode.Arrived : flight.mode
@@ -938,6 +948,7 @@ export function createJourney(
       }
       resetClock();
       resetLook();
+      waveJoin = 0;
       originCode = '';
       id = FIRST_CITY;
       elapsed = 0;

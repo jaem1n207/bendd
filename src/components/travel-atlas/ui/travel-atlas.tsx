@@ -90,6 +90,7 @@ function AtlasScene() {
   const japanMenu = useRef<HTMLDivElement>(null);
   const [id, setId] = useState<CityId>(FIRST_CITY);
   const [mode, setMode] = useState(FlightMode.Wake);
+  const [boardReady, setBoardReady] = useState(false);
   const [japan, setJapan] = useState(false);
   const [photo, setPhoto] = useState<{
     index: number;
@@ -102,10 +103,14 @@ function AtlasScene() {
   const city = cities[id],
     prints = albums[id];
   useLayoutEffect(() => {
-    const driver = createJourney(root.current!, (next, state) => {
-      setId(next);
-      setMode(state);
-    });
+    const driver = createJourney(
+      root.current!,
+      (next, state) => {
+        setId(next);
+        setMode(state);
+      },
+      setBoardReady
+    );
     journey.current = driver;
     const syncSound = ({
       isSoundEnabled,
@@ -264,7 +269,7 @@ function AtlasScene() {
             </b>
           </span>
         </div>
-        <ArrivalBoard id={id} arrived={arrived} strike={strike} />
+        <ArrivalBoard id={id} arrived={boardReady} strike={strike} />
       </div>
       <div
         className={styles.crosshair}
