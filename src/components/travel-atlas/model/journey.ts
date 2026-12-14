@@ -79,7 +79,6 @@ export function createJourney(
   const surface = root.querySelector<HTMLElement>('[data-look-surface]')!;
   const anchor = root.querySelector<HTMLElement>('[data-anchor]')!;
   const pin = root.querySelector<HTMLElement>('[data-marker]')!;
-  const rings = pin.querySelectorAll('i');
   let boardReady = false;
   const pinBody = pin.querySelector<HTMLElement>('[data-pin-body]')!;
   const board = root.querySelector<HTMLElement>('[data-board]')!;
@@ -271,8 +270,6 @@ export function createJourney(
       'px)';
     if (f.pin !== previousUI?.pin) {
       pin.style.opacity = String(f.pin);
-      rings[1].style.transform = 'scale(' + (0.8 + 0.71 * f.pin) + ')';
-      rings[2].style.transform = 'scale(' + (0.75 + 1.38 * f.pin) + ')';
       pinBody.style.transform =
         'translateY(' +
         (1 - f.pin) * 10 +

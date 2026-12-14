@@ -530,7 +530,23 @@ test('새로고침한 문서에서도 홈에서 다시 탑승하거나 뒤로 �
   await expect(main).toHaveAttribute('data-mode', 'wake');
 });
 
-test('수하물표, 필름 선택과 스크롤 위치가 화면 회전 후에도 같은 사진을 가리킨다', async ({
+test('작은 가로 화면에서도 지도 출처가 보이고 사진첩을 닫을 수 있다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const sources = page.getByRole('complementary', { name: '지도 출처' });
+  await expect(sources).toBeInViewport({ ratio: 1 });
+  const header = await page.locator('main header').boundingBox();
+  const board = await page.locator('[data-board]').boundingBox();
+  expect(board!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+  await page.locator('[data-print]').first().click();
+  await page.getByRole('button', { name: '사진 닫기' }).click();
+  await expect(page.getByRole('dialog')).not.toBeAttached();
+});
+
+test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치가 같은 사진을 가리킨다', async ({
   page,
 }) => {
   await page.goto(url);
@@ -651,6 +667,19 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
   const viewer = page.getByRole('dialog');
   await expect(viewer.getByRole('heading')).toHaveText('Barri Gòtic');
   await expect(viewer.locator('[data-moving-paper]')).toHaveCount(0);
+  const join = await viewer.evaluate(el => {
+    const sheet = el.querySelector('[data-sheet][aria-hidden="false"]')!;
+    const photo = sheet.querySelector('img')!.getBoundingClientRect();
+    const caption = sheet
+      .querySelector('[data-caption]')!
+      .getBoundingClientRect();
+    return Math.max(
+      Math.abs(photo.bottom - caption.top),
+      Math.abs(photo.left - caption.left),
+      Math.abs(photo.right - caption.right)
+    );
+  });
+  expect(join).toBeLessThan(0.1);
   const turn = await viewer.evaluate(async el => {
     const film = el.querySelectorAll<HTMLButtonElement>('nav [aria-pressed]');
     film[3].dispatchEvent(

@@ -81,6 +81,7 @@ export function transferPrint(
     target.top + border
   );
   const sheet = hero.parentElement;
+  const caption = sheet?.querySelector<HTMLElement>('[data-caption]');
   if (sheet && getComputedStyle(sheet).transform !== 'none') {
     const frame = getComputedStyle(sheet);
     const px =
@@ -91,7 +92,8 @@ export function transferPrint(
       2;
     const py =
       (parseFloat(frame.height) -
-        rh +
+        rh -
+        (caption?.offsetHeight ?? 0) +
         parseFloat(frame.paddingTop) -
         parseFloat(frame.paddingBottom)) /
       2;
@@ -113,29 +115,12 @@ export function transferPrint(
   plane.style.width = `${w}px`;
   plane.style.height = `${h}px`;
 
-  const paper = card.cloneNode(true) as HTMLButtonElement;
-  paper.removeAttribute('data-print');
-  paper.removeAttribute('aria-label');
+  const paper = document.createElement('div');
+  paper.className = styles.paper;
   paper.dataset.movingPaper = '';
-  const copyWindow = paper.querySelector<HTMLElement>('span');
-  if (copyWindow) {
-    copyWindow.replaceChildren();
-    copyWindow.style.visibility = 'hidden';
-  }
-  Object.assign(paper.style, {
-    position: 'absolute',
-    inset: '0 auto auto 0',
-    margin: '0',
-    width: `${cardWidth}px`,
-    height: `${cardHeight}px`,
-    visibility: 'visible',
-    opacity: '1',
-    transformOrigin: '0 0',
-    pointerEvents: 'none',
-  });
-  const white = document.createElement('span');
-  white.className = styles.paperWhite;
-  paper.append(white);
+  paper.style.width = `${cardWidth}px`;
+  paper.style.height = `${cardHeight}px`;
+
   const photo = document.createElement('div');
   photo.className = styles.travelPhoto;
   const preview = document.createElement('img');
@@ -184,11 +169,13 @@ export function transferPrint(
     },
   ]);
   animate(photo, [{ clipPath: crop.inset }, { clipPath: 'inset(0px 0px)' }]);
-  animate(white, [
-    { opacity: 0 },
-    { opacity: 1, offset: 0.52 },
-    { opacity: 1 },
-  ]);
+  if (caption) {
+    animate(caption, [
+      { opacity: 0, transform: 'translateY(-8px)' },
+      { opacity: 0, transform: 'translateY(-8px)', offset: 0.7 },
+      { opacity: 1, transform: 'none' },
+    ]);
+  }
   animate(desk, [
     { opacity: 0 },
     { opacity: 0, offset: 0.24 },

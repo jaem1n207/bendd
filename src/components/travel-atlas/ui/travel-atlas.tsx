@@ -2,11 +2,8 @@
 
 import {
   ArrowLeft,
-  ArrowUpRight,
   ChevronDown,
   ChevronRight,
-  Globe2,
-  SkipForward,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -28,7 +25,6 @@ import { FlightMode, WAKE_SECONDS } from '@/components/travel-atlas/lib/flight';
 import {
   albums,
   cities,
-  coordinates,
   FIRST_CITY,
   type CityId,
 } from '@/components/travel-atlas/model/cities';
@@ -168,17 +164,11 @@ function AtlasScene() {
   }
   const strike = useCallback(() => journey.current?.strikeFlap(), []);
   const arrived = mode === FlightMode.Arrived;
-  const status = arrived
-    ? 'Arrived'
-    : mode === FlightMode.Wake
-      ? 'Night flight'
-      : 'In flight';
   return (
     <main
       ref={root}
       className={styles.atlas}
       suppressHydrationWarning
-      data-port={id}
       aria-labelledby="atlas-title"
     >
       <script dangerouslySetInnerHTML={{ __html: ATLAS_ENTRY_SCRIPT }} />
@@ -242,8 +232,24 @@ function AtlasScene() {
                   : '선택한 도시에 바로 도착'
               }
             >
-              {mode === FlightMode.Wake ? 'Skip' : 'Land now'}{' '}
-              <SkipForward size={13} />
+              {mode === FlightMode.Wake ? 'Skip' : 'Land now'}
+            </button>
+          )}
+          {(arrived || !mounted) && prints.length > 0 && (
+            <button
+              className={styles.albumButton}
+              type="button"
+              aria-label={city.name + ' 사진첩 열기'}
+              onClick={event =>
+                setPhoto({
+                  index: 0,
+                  opener: event.currentTarget,
+                  input: event.detail > 0 ? 'pointer' : 'keyboard',
+                })
+              }
+              data-preview={!mounted || undefined}
+            >
+              {prints.some(p => p.demo) ? '데모 사진첩' : '여행 사진첩'}
             </button>
           )}
           <button
@@ -260,9 +266,6 @@ function AtlasScene() {
 
       <div className={styles.anchor} data-anchor="">
         <div data-marker="" className={styles.marker} aria-hidden="true">
-          <i />
-          <i />
-          <i />
           <span data-pin-body="" className={styles.pinBody}>
             <b>
               <span />
@@ -309,113 +312,63 @@ function AtlasScene() {
                 draggable={false}
               />
             </span>
-            <span className={styles.caption}>
-              <span className={styles.claim} aria-hidden="true">
-                {city.code}
-                <small>{String(i + 1).padStart(2, '0')}</small>
-              </span>
-              <span>{item.title}</span>
-            </span>
           </button>
         ))}
       </div>
 
-      <section className={styles.deck} aria-label="비행 및 목적지">
-        <div className={styles.readout}>
-          <span className={styles.status}>
-            <i />
-            <b className={styles.flightLabel}>{status}</b>
-            {!mounted && <b className={styles.arrivalLabel}>Arrived</b>}
-            <span>
-              <i className={styles.flightSeparator}>{arrived ? '/' : '→'}</i>
-              {!mounted && <i className={styles.arrivalLabel}>/</i>} {city.code}
-            </span>
-          </span>
-          <span className={styles.coords} data-visible={arrived}>
-            {coordinates(id)}
-          </span>
-        </div>
-        <nav
-          className={styles.destinations}
-          aria-label="목적지"
-          onKeyDown={moveFocus}
+      <nav
+        className={styles.destinations}
+        aria-label="목적지"
+        onKeyDown={moveFocus}
+      >
+        {DIRECT.map(key => (
+          <button key={key} {...cityButtonProps(key)}>
+            {cities[key].name}
+          </button>
+        ))}
+        <div
+          className={styles.japan}
+          ref={japanMenu}
+          onKeyDown={e => {
+            if (e.key === 'Escape') {
+              setJapan(false);
+              japanTrigger.current?.focus();
+              e.preventDefault();
+            }
+          }}
         >
-          <Globe2 size={17} className={styles.globe} aria-hidden="true" />
-          {DIRECT.map(key => (
-            <button key={key} {...cityButtonProps(key)}>
-              {cities[key].name}
-            </button>
-          ))}
-          <div
-            className={styles.japan}
-            ref={japanMenu}
+          <button
+            ref={japanTrigger}
+            onClick={() => setJapan(!japan)}
             onKeyDown={e => {
-              if (e.key === 'Escape') {
-                setJapan(false);
-                japanTrigger.current?.focus();
+              if (e.key === 'ArrowDown') {
                 e.preventDefault();
+                setJapan(true);
+                requestAnimationFrame(() =>
+                  japanMenu.current
+                    ?.querySelector<HTMLButtonElement>('[data-japan-city]')
+                    ?.focus()
+                );
               }
             }}
+            aria-expanded={japan}
+            aria-controls="atlas-japan"
+            data-selected={JAPAN.some(key => key === id)}
           >
-            <button
-              ref={japanTrigger}
-              onClick={() => setJapan(!japan)}
-              onKeyDown={e => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  setJapan(true);
-                  requestAnimationFrame(() =>
-                    japanMenu.current
-                      ?.querySelector<HTMLButtonElement>('[data-japan-city]')
-                      ?.focus()
-                  );
-                }
-              }}
-              aria-expanded={japan}
-              aria-controls="atlas-japan"
-              data-selected={JAPAN.some(key => key === id)}
-            >
-              Japan <ChevronDown size={13} />
-            </button>
-            <div className={styles.menu} id="atlas-japan" hidden={!japan}>
-              {JAPAN.map(key => (
-                <button key={key} data-japan-city="" {...cityButtonProps(key)}>
-                  {cities[key].name}
-                  <small>{cities[key].code}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-          <span className={styles.keyHint} id="atlas-city-keys">
-            Enter 비행 · Shift + Enter 바로 도착
-          </span>
-        </nav>
-        {(arrived || !mounted) && prints.length > 0 && (
-          <button
-            className={styles.albumButton}
-            type="button"
-            aria-label={city.name + ' 사진첩 열기'}
-            onClick={event =>
-              setPhoto({
-                index: 0,
-                opener: event.currentTarget,
-                input: event.detail > 0 ? 'pointer' : 'keyboard',
-              })
-            }
-            data-preview={!mounted || undefined}
-          >
-            {prints.some(p => p.demo) ? '데모 사진첩' : '여행 사진첩'}
-            <span>{String(prints.length).padStart(2, '0')}</span>
-            <ArrowUpRight size={15} />
+            Japan <ChevronDown size={13} />
           </button>
-        )}
-        {!arrived && (
-          <div className={styles.printCount}>
-            {prints.some(p => p.demo) ? 'Demo photos' : 'Travel photos'}{' '}
-            <span>× {String(prints.length).padStart(2, '0')}</span>
+          <div className={styles.menu} id="atlas-japan" hidden={!japan}>
+            {JAPAN.map(key => (
+              <button key={key} data-japan-city="" {...cityButtonProps(key)}>
+                {cities[key].name}
+              </button>
+            ))}
           </div>
-        )}
-      </section>
+        </div>
+        <span className={styles.keyHint} id="atlas-city-keys">
+          Enter 비행 · Shift + Enter 바로 도착
+        </span>
+      </nav>
       <aside className={styles.credit} aria-label="지도 출처">
         <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
           © OpenMapTiles

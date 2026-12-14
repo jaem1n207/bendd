@@ -1,16 +1,16 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, PlaneLanding, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
-import { airportStamps } from '@/components/travel-atlas/model/airport-stamps';
 import {
   cities,
   type CityId,
   type Photo,
 } from '@/components/travel-atlas/model/cities';
 import styles from '@/components/travel-atlas/ui/photo-album.module.css';
+import { Postmark } from '@/components/travel-atlas/ui/postmark';
 import { createPrintDeck } from '@/components/travel-atlas/ui/print-deck';
 import {
   transferPrint,
@@ -23,7 +23,7 @@ const frameNumber = (index: number) => String(index + 1).padStart(2, '0');
 
 function sizePrint(width: number, height: number, limit = width) {
   return {
-    width: `min(${limit}px, calc(100cqw - 2 * var(--rim)), calc((100cqh - 2 * var(--rim)) * ${width / height}))`,
+    width: `min(${limit}px, calc(100cqw - 2 * var(--rim)), calc((100cqh - 2 * var(--rim) - var(--caption-height)) * ${width / height}))`,
     aspectRatio: `auto ${width} / ${height}`,
   };
 }
@@ -36,44 +36,6 @@ type Props = {
   cityId: CityId;
   onClose: () => void;
 };
-
-function DestinationTag({ cityId }: { cityId: CityId }) {
-  const city = cities[cityId];
-  const stamp = airportStamps[cityId];
-  return (
-    <header className={styles.port}>
-      <span className={styles.arrivals}>
-        <PlaneLanding size={17} aria-hidden="true" />
-        {stamp.arrivals}
-      </span>
-      <strong className={styles.code}>{city.code}</strong>
-      <span className={styles.city}>{city.name}</span>
-      <span className={styles.airport}>
-        {city.airport} · {city.country}
-      </span>
-      <span
-        className={styles.seal}
-        role="img"
-        aria-label={`${city.airport} 활주로 배치 · ${stamp.icao}`}
-      >
-        <span className={styles.airfield} aria-hidden="true">
-          {stamp.strokes.map(([x, y, length, degrees]) => (
-            <i
-              key={x}
-              style={{
-                left: `${x}%`,
-                top: `${y}%`,
-                width: `${length}%`,
-                transform: `rotate(${degrees}deg)`,
-              }}
-            />
-          ))}
-        </span>
-        <span aria-hidden="true">{stamp.icao}</span>
-      </span>
-    </header>
-  );
-}
 
 function PhotoCredit({ photo }: { photo: Photo }) {
   return (
@@ -123,6 +85,7 @@ export function PhotoViewer({
     keep: [],
   });
   const { index, keep } = view;
+  const { name, country } = cities[cityId];
 
   function stopPickup() {
     pickup.current?.cancel();
@@ -316,7 +279,8 @@ export function PhotoViewer({
       ref={dialog}
       data-lift={input === 'pointer'}
       data-cover={opener.hasAttribute('data-print') ? undefined : ''}
-      aria-label={cities[cityId].name + ' 사진첩'}
+      data-port={cityId}
+      aria-label={name + ' 사진첩'}
       onCancel={event => {
         event.preventDefault();
         dismiss('keyboard');
@@ -346,21 +310,16 @@ export function PhotoViewer({
       <div className={styles.shade} data-album-shade="" aria-hidden="true" />
       <div className={styles.desk} data-album-desk="">
         <div className={styles.toolbar}>
-          <span>
-            <i>Travel Atlas</i>
-            <span>Photo journal</span>
-          </span>
           <button
             type="button"
             className={styles.close}
             aria-label="사진 닫기"
             onClick={e => dismiss(e.detail ? 'pointer' : 'keyboard')}
           >
-            <X size={19} />
+            <X size={22} />
           </button>
         </div>
         <article className={styles.folio}>
-          <DestinationTag cityId={cityId} />
           <div
             ref={rail}
             className={styles.rail}
@@ -399,30 +358,42 @@ export function PhotoViewer({
                     aria-hidden={i !== index}
                   >
                     {(Math.abs(i - index) <= 1 || keep.includes(i)) && (
-                      <Image
-                        className={styles.print}
-                        ref={node => preparePrint(node, i)}
-                        onLoad={event => preparePrint(event.currentTarget, i)}
-                        style={
-                          item.width && item.height
-                            ? sizePrint(item.width, item.height)
-                            : undefined
-                        }
-                        src={item.src}
-                        alt={item.alt}
-                        width={item.width ?? PREPARED_PRINT_EDGE}
-                        height={item.height ?? 640}
-                        sizes="(max-width: 690px) 94vw, (max-width: 1100px) 62vw, 710px"
-                        unoptimized={
-                          Math.max(
-                            item.width ?? Infinity,
-                            item.height ?? Infinity
-                          ) <= PREPARED_PRINT_EDGE
-                        }
-                        draggable={false}
-                        fetchPriority={i === index ? 'high' : 'low'}
-                        loading="eager"
-                      />
+                      <>
+                        <Image
+                          className={styles.print}
+                          ref={node => preparePrint(node, i)}
+                          onLoad={event => preparePrint(event.currentTarget, i)}
+                          style={
+                            item.width && item.height
+                              ? sizePrint(item.width, item.height)
+                              : undefined
+                          }
+                          src={item.src}
+                          alt={item.alt}
+                          width={item.width ?? PREPARED_PRINT_EDGE}
+                          height={item.height ?? 640}
+                          sizes="(max-width: 1024px) 94vw, 960px"
+                          unoptimized={
+                            Math.max(
+                              item.width ?? Infinity,
+                              item.height ?? Infinity
+                            ) <= PREPARED_PRINT_EDGE
+                          }
+                          draggable={false}
+                          fetchPriority={i === index ? 'high' : 'low'}
+                          loading="eager"
+                        />
+                        <div className={styles.caption} data-caption="">
+                          <div className={styles.inscription}>
+                            <h2 className={styles.noteTitle}>{item.title}</h2>
+                            <p className={styles.place}>
+                              {name}
+                              {name !== country && ' · ' + country}
+                            </p>
+                          </div>
+                          <Postmark id={cityId} />
+                        </div>
+                      </>
                     )}
                   </div>
                 ))}
@@ -431,7 +402,6 @@ export function PhotoViewer({
           </div>
           {photos.map((item, i) => {
             const active = i === index;
-            const Title = active ? 'h2' : 'div';
             return (
               <div
                 key={i}
@@ -439,11 +409,6 @@ export function PhotoViewer({
                 inert={!active}
                 aria-hidden={!active}
               >
-                <div className={styles.frame}>
-                  <span>Frame</span> {frameNumber(i)}{' '}
-                  <span>/ {String(photos.length).padStart(2, '0')}</span>
-                </div>
-                <Title className={styles.noteTitle}>{item.title}</Title>
                 {item.note && <p className={styles.hand}>{item.note}</p>}
                 <PhotoCredit photo={item} />
               </div>
@@ -457,7 +422,7 @@ export function PhotoViewer({
               disabled={photos.length === 1}
               onClick={e => move(-1, e.detail)}
             >
-              <ArrowLeft size={17} />
+              <ChevronLeft size={22} />
             </button>
             <div className={styles.strip} ref={strip}>
               {photos.map((item, i) => (
@@ -477,7 +442,6 @@ export function PhotoViewer({
                     height={48}
                     draggable={false}
                   />
-                  <span aria-hidden="true">{frameNumber(i)}</span>
                 </button>
               ))}
             </div>
@@ -488,7 +452,7 @@ export function PhotoViewer({
               disabled={photos.length === 1}
               onClick={e => move(1, e.detail)}
             >
-              <ArrowRight size={17} />
+              <ChevronRight size={22} />
             </button>
           </nav>
           <span className="sr-only" aria-live="polite" aria-atomic="true">

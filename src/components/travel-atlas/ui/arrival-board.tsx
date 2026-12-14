@@ -1,4 +1,4 @@
-import { Plane, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
@@ -39,40 +39,20 @@ function entries(id: CityId) {
   ];
 }
 
-function BoardHead({ title, control }: { title: string; control?: boolean }) {
-  return (
-    <span className={styles.boardHead}>
-      <span>
-        <Plane size={16} fill="currentColor" />
-        {title}
-      </span>
-      <b>Arrived{control && <RotateCw size={11} />}</b>
-    </span>
-  );
-}
-
-function BoardFoot({
-  id,
-  code,
-  detail,
-}: {
-  id: CityId;
-  code: string;
-  detail: string;
-}) {
-  const { flag } = cities[id];
+function BoardFoot({ id, label }: { id: CityId; label: string }) {
+  const { flag, country } = cities[id];
   return (
     <span className={styles.boardFoot}>
-      <strong>{code}</strong>
-      <span>{detail}</span>
       <Image
         data-flag={flag}
         src={'/travel-atlas/flags/' + flag + '.webp'}
-        alt=""
+        alt={country}
         width={flag === 'gb' ? 36 : 27}
         height={18}
         unoptimized
       />
+      {label}
+      <RotateCw size={13} />
     </span>
   );
 }
@@ -167,7 +147,6 @@ function ArrivedBoard({ id, strike }: BoardProps) {
         }}
       >
         <span aria-hidden="true" className={styles.boardInterior}>
-          <BoardHead title={field.title} control />
           <span className={styles.cells}>
             {SLOTS.map(slot => (
               <SplitFlapCell
@@ -186,9 +165,8 @@ function ArrivedBoard({ id, strike }: BoardProps) {
           </span>
           <BoardFoot
             id={id}
-            code={preview ? next.stamp : city.code}
-            detail={
-              preview ? next.value : view.page === 0 ? city.country : city.name
+            label={
+              preview ? next.value : view.page === 0 ? city.code : field.title
             }
           />
         </span>
@@ -214,7 +192,6 @@ export function ArrivalBoard({
   return (
     <div className={styles.board} data-board="">
       <div className={styles.boardFace} hidden={arrived} aria-hidden="true">
-        {!arrived && <BoardHead title="Arrival" />}
         <span className={styles.cells}>
           {SLOTS.map(i => (
             <span key={i} className={styles.cell}>
@@ -225,9 +202,7 @@ export function ArrivalBoard({
             </span>
           ))}
         </span>
-        {!arrived && (
-          <BoardFoot id={id} code={city.code} detail={city.country} />
-        )}
+        {!arrived && <BoardFoot id={id} label={city.code} />}
       </div>
       {arrived && <ArrivedBoard key={id} id={id} strike={strike} />}
     </div>

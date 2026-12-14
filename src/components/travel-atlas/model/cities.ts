@@ -74,7 +74,3 @@ export function pinCoordinates(id: CityId) {
     longitude: Math.abs(lon).toFixed(3) + '° ' + (lon < 0 ? 'W' : 'E'),
   };
 }
-export function coordinates(id: CityId) {
-  const { latitude, longitude } = pinCoordinates(id);
-  return latitude + '  /  ' + longitude;
-}
