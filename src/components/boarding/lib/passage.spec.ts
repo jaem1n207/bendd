@@ -76,3 +76,13 @@ it('releases the ticket and discards a canceled departure before a later trip', 
   expect(takeBoarding()).toBeUndefined();
   expect(document.querySelector('[data-boarding-bridge]')).toBeNull();
 });
+
+it('무관한 키와 빈 곳의 입력은 탑승권과 비행을 분리하지 않는다', () => {
+  const passage = beginBoarding(ticket, stub, press)!;
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  window.dispatchEvent(new Event('resize'));
+  passage.commit();
+  expect(takeBoarding()).toBe(passage);
+  passage.cancel();
+});

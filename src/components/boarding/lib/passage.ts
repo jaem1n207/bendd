@@ -200,19 +200,9 @@ export function beginBoarding(
   const { signal } = life;
   window.addEventListener('pagehide', cancel, { signal });
   window.addEventListener('popstate', cancel, { signal });
-  window.addEventListener('resize', cancel, { signal });
+
   window
     .matchMedia('(prefers-reduced-motion: reduce)')
     .addEventListener('change', cancel, { signal });
-  document.addEventListener('keydown', cancel, { signal });
-  document.addEventListener(
-    'pointerdown',
-    event => {
-      if (event.target instanceof Node && !ticket.contains(event.target)) {
-        cancel();
-      }
-    },
-    { signal, capture: true }
-  );
   return passage;
 }
