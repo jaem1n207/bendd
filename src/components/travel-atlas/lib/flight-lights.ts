@@ -1,7 +1,7 @@
+import type { Eyelids } from '@/components/travel-atlas/lib/eyelids';
 import type { Airliner } from '@/components/travel-atlas/lib/airliner';
 import {
   clamp,
-  eyeAtX,
   wingSpan,
   project,
   routePoint,
@@ -29,44 +29,8 @@ function shine(brush: Brush, x: number, y: number, r: number, tones: string[]) {
 
 export interface AirlinerImages {
   jet: Airliner;
+  lids: Eyelids;
   deck: HTMLCanvasElement;
-}
-
-function drawEyelids(
-  ctx: Brush,
-  eye: number,
-  w: number,
-  h: number,
-  eyeLine: number
-) {
-  ctx.fillStyle = 'hsl(223,33%,2%)';
-  if (eye === 0) {
-    ctx.fillRect(0, 0, w, h);
-    return;
-  }
-  const upper = new Path2D(),
-    lower = new Path2D();
-  upper.moveTo(-2, -2);
-  lower.moveTo(-2, h + 2);
-  for (let i = 0; i <= 40; i++) {
-    const u = i / 40;
-    const open = eyeAtX(eye, u);
-    const x = u * (w + 4) - 2;
-    const seam = eyeLine + h * 0.018 * (Math.sin(Math.PI * u) - 0.75);
-    // The upper lid retracts first. A rounded opening trails the wing along the seam.
-    const top = open * (1 + 0.2 * (1 - open));
-    const bottom = open * (1 - 0.12 * (1 - open));
-    upper.lineTo(x, seam * (1 - top) - top * 16 + 0.6);
-    lower.lineTo(x, seam + (h - seam + 16) * bottom - 0.6);
-  }
-  upper.lineTo(w + 2, -2);
-  lower.lineTo(w + 2, h + 2);
-  ctx.save();
-  ctx.shadowColor = 'hsla(225,45%,2%,.68)';
-  ctx.shadowBlur = 9;
-  ctx.fill(upper);
-  ctx.fill(lower);
-  ctx.restore();
 }
 
 export interface StreetWave {
@@ -451,7 +415,11 @@ export function drawLights(
     ]);
   }
   if (frame.eye < 1) {
-    drawEyelids(ctx, frame.eye, w, h, aircraft?.tip.y ?? h * 0.52);
+    const axis = aircraft?.tip.y ?? h * 0.52;
+    if (frame.eye === 0 || !images.lids?.paint(ctx, frame.eye, w, h, axis)) {
+      ctx.fillStyle = 'hsl(223,33%,2%)';
+      ctx.fillRect(0, 0, w, h);
+    }
   }
   if (aircraft) {
     const { tip, heading } = aircraft;

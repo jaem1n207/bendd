@@ -1,3 +1,4 @@
+import { loadEyelids } from '@/components/travel-atlas/lib/eyelids';
 import { linkProgram } from '@/components/travel-atlas/lib/gl-program';
 
 const HALF_PLATE = 24;
@@ -107,7 +108,13 @@ export async function loadAircraft(signal: AbortSignal) {
   const vertices = new Float32Array(memory.buffer, build(), points() * 7);
   const indices = new Uint16Array(memory.buffer, elements(), count());
   const frame = new Float32Array(memory.buffer, render(0, 0, 0, 0, 0), 17);
-  return { vertices, indices, frame, pose: render };
+  return {
+    vertices,
+    indices,
+    frame,
+    pose: render,
+    lids: loadEyelids(instance.exports),
+  };
 }
 
 export function createAirliner(

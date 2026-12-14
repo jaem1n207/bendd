@@ -8,7 +8,6 @@ import { shellExposure } from '@/components/travel-atlas/lib/flight-atmosphere';
 import { traceRoute } from '@/components/travel-atlas/lib/flight-lights';
 import {
   DESCENT_AT,
-  eyeAtX,
   EARTH_KM,
   FlightMode,
   flightStep,
@@ -318,12 +317,11 @@ describe('Travel Atlas 비행', () => {
     expect(sampleFlight(flight, flight.duration).bank).toBe(0);
   });
 
-  it('기체가 스치는 동안 실눈이 왼쪽부터 열리고 시야가 열린 뒤 지면에 초점이 맞는다', () => {
+  it('기체가 스치는 동안 실눈을 유지하고 시야가 열린 뒤 지면에 초점이 맞는다', () => {
     const wake = makeFlight(FlightMode.Wake, barcelona, barcelona);
     const flyby = sampleFlight(wake, 0.32);
-    expect(eyeAtX(flyby.eye, 0.35)).toBeGreaterThan(0);
-    expect(eyeAtX(flyby.eye, 0.35)).toBeLessThan(0.15);
-    expect(eyeAtX(flyby.eye, 0.9)).toBe(0);
+    expect(flyby.eye).toBeGreaterThan(0);
+    expect(flyby.eye).toBeLessThan(0.1);
     const passed = sampleFlight(wake, 0.62);
     expect(passed.eye).toBeLessThan(0.25);
     const open = sampleFlight(wake, 1.35);

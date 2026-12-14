@@ -410,7 +410,7 @@ export function createJourney(
           : 'blur(' +
             ((1 - f.clarity) * 5).toFixed(2) +
             'px) brightness(' +
-            (0.68 + 0.32 * f.clarity).toFixed(3) +
+            (1.3 - 0.3 * f.clarity).toFixed(3) +
             ')';
     }
     const old = previousTerrain;
@@ -788,12 +788,12 @@ export function createJourney(
     booted = false;
     schedule();
     try {
-      const [{ createTerrain }, jet] = await Promise.all([
+      const [{ createTerrain }, renderer] = await Promise.all([
         import('@/components/travel-atlas/lib/terrain'),
         import('@/components/travel-atlas/lib/airliner').then(
           async ({ loadAircraft, createAirliner }) => {
             const aircraft = await loadAircraft(life.signal);
-            return () => createAirliner(contextLost, aircraft);
+            return { createAirliner, aircraft };
           }
         ),
       ]);
@@ -808,7 +808,8 @@ export function createJourney(
         return;
       }
       terrain = createTerrain(canvas);
-      images.jet = jet();
+      images.jet = renderer.createAirliner(contextLost, renderer.aircraft);
+      images.lids = renderer.aircraft.lids;
       if (boarding) {
         paint();
       }

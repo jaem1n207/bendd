@@ -101,6 +101,7 @@ export const LENS = 1 / Math.tan(25 * RAD);
 export const WAKE_SECONDS = 11.4;
 export const IGNITION_AT = 1.43;
 const PASS_END = 0.56;
+export const SQUINT = 0.1;
 const EYE_OPEN = 1.32;
 const FOCUS_CLEAR = 1.84;
 const COAST_ALTITUDE_KM = 0.64;
@@ -473,17 +474,6 @@ function coastCamera(flight: Flight, t: number) {
 
 function travelFraction(u: number) {
   return flightCurve(u, GROUND_TRACK);
-}
-
-const SQUINT = 0.1;
-
-export function eyeAtX(eye: number, x: number) {
-  const slit = SQUINT * (0.12 + 0.88 * (1 - (2 * x - 1) ** 2));
-  if (eye <= SQUINT) {
-    return slit * smooth(segment(eye / SQUINT, x * 0.82, x * 0.82 + 0.18));
-  }
-  const open = segment(eye, SQUINT, 1);
-  return mix(slit, 1, open ** (1 + 0.44 * (2 * x - 1) ** 2));
 }
 
 function turnTowards(from: number, to: number, amount: number) {
