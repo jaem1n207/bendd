@@ -1,6 +1,8 @@
 /* eslint-disable playwright/no-standalone-expect -- These are Vitest geometry tests. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { TIME_DIFFERENCE_MS } from '@/components/connection-globe/consts/playback';
 import {
   createSettleJourney,
   SETTLE_TIMING,
@@ -15,6 +17,36 @@ import {
 const london = { latitude: 51.5074, longitude: -0.1278 };
 
 describe('home Settle choreography', () => {
+  it('keeps the published journey timeline in sync with playback', () => {
+    const article = readFileSync(
+      'craft/interaction/map-a-small-connection.mdx',
+      'utf8'
+    );
+    const {
+      appearance,
+      assemblyEnd,
+      cameraStart,
+      connectionStart,
+      arrival,
+      duration,
+    } = SETTLE_TIMING;
+    const boundaries = [
+      0,
+      appearance,
+      assemblyEnd,
+      cameraStart,
+      connectionStart,
+      arrival,
+      duration,
+    ];
+    for (const [index, end] of boundaries.slice(1).entries()) {
+      expect(article).toContain(
+        `| ${boundaries[index] / 1000}–${end / 1000}초 |`
+      );
+    }
+    expect(duration - arrival).toBe(TIME_DIFFERENCE_MS);
+  });
+
   it.each([
     [0, 8],
     [4400, 8],
