@@ -34,7 +34,7 @@ function viewportMatrix(card: HTMLElement, css: CSSStyleDeclaration) {
 
 export function transferPrint(
   dialog: HTMLDialogElement,
-  card: HTMLButtonElement,
+  { card, matchesPhoto }: { card: HTMLButtonElement; matchesPhoto: boolean },
   hero: HTMLImageElement,
   destination: AlbumSide,
   onFinish: (side: AlbumSide) => void
@@ -125,7 +125,12 @@ export function transferPrint(
   photo.className = styles.travelPhoto;
   const preview = document.createElement('img');
   preview.alt = '';
-  preview.src = thumb.currentSrc || thumb.src;
+  if (matchesPhoto) {
+    preview.src = thumb.currentSrc || thumb.src;
+  } else {
+    photo.style.backgroundImage = hero.style.backgroundImage;
+    photo.style.backgroundSize = 'cover';
+  }
   photo.append(preview);
   let waitingForPrint = false;
   function sharpen() {
@@ -144,7 +149,9 @@ export function transferPrint(
   }
   plane.append(paper, photo);
   dialog.append(plane);
-  card.dataset.inTransit = '';
+  if (matchesPhoto) {
+    card.dataset.inTransit = '';
+  }
   hero.dataset.inTransit = '';
   const effects: Animation[] = [];
   function animate(node: Element, keyframes: Keyframe[]) {
@@ -156,8 +163,13 @@ export function transferPrint(
     effects.push(effect);
     return effect;
   }
+  // Film-only shots settle onto the original stack. Reveal its cover as they land.
   const clock = animate(plane, [
-    { transform: sourceMatrix.toString(), opacity: Number(css.opacity) },
+    {
+      transform: sourceMatrix.toString(),
+      opacity: matchesPhoto ? Number(css.opacity) : 0,
+    },
+    ...(matchesPhoto ? [] : [{ opacity: 1, offset: 0.24 }]),
     { transform: endMatrix.toString(), opacity: 1 },
   ]);
   animate(paper, [
@@ -169,6 +181,15 @@ export function transferPrint(
     },
   ]);
   animate(photo, [{ clipPath: crop.inset }, { clipPath: 'inset(0px 0px)' }]);
+  sheet?.nextElementSibling
+    ?.querySelectorAll('[data-stack] > *')
+    .forEach((print, i) => {
+      animate(print, [
+        { opacity: 0, transform: 'scale(0.94)' },
+        { opacity: 0, transform: 'scale(0.94)', offset: 0.63 + i * 0.07 },
+        { opacity: 1, transform: getComputedStyle(print).transform },
+      ]);
+    });
   if (caption) {
     animate(caption, [
       { opacity: 0, transform: 'translateY(-8px)' },

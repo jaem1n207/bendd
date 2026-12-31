@@ -2,7 +2,13 @@
 
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Image from 'next/image';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   cities,
@@ -37,7 +43,27 @@ type Props = {
   onClose: () => void;
 };
 
-function PhotoCredit({ photo }: { photo: Photo }) {
+function revealFrame(roll: HTMLDivElement | null, index: number) {
+  const frame = roll?.children[index];
+  if (!roll || !(frame instanceof HTMLElement)) {
+    return;
+  }
+  const left = frame.offsetLeft;
+  const right = left + frame.offsetWidth;
+  if (left < roll.scrollLeft) {
+    roll.scrollLeft = left;
+  } else if (right > roll.scrollLeft + roll.clientWidth) {
+    roll.scrollLeft = right - roll.clientWidth;
+  }
+}
+
+function FilmImage({ photo }: { photo: Photo }) {
+  return (
+    <Image src={photo.src} alt="" width={76} height={48} draggable={false} />
+  );
+}
+
+function PhotoCredit({ photo, position }: { photo: Photo; position: string }) {
   return (
     <p className={styles.credit}>
       {photo.demo && <span>데모 사진 · </span>}
@@ -61,6 +87,10 @@ function PhotoCredit({ photo }: { photo: Photo }) {
           )}
         </>
       )}
+      <span aria-hidden="true">
+        {' '}
+        · <span>{position}</span>
+      </span>
     </p>
   );
 }
@@ -76,9 +106,13 @@ export function PhotoViewer({
   const dialog = useRef<HTMLDialogElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const underlight = useRef<HTMLCanvasElement>(null);
+  const light = useRef<HTMLCanvasElement>(null);
   const selected = useRef(start);
+  const keyboardSelection = useRef(input === 'keyboard');
   const deck = useRef<ReturnType<typeof createPrintDeck> | null>(null);
   const pickup = useRef<ReturnType<typeof transferPrint>>(undefined);
+  const coverExit = useRef<Animation | undefined>(undefined);
   const closing = useRef(false);
   const [view, setView] = useState<{ index: number; keep: number[] }>({
     index: start,
@@ -88,6 +122,8 @@ export function PhotoViewer({
   const { name, country } = cities[cityId];
 
   function stopPickup() {
+    coverExit.current?.cancel();
+    coverExit.current = undefined;
     pickup.current?.cancel();
     pickup.current = undefined;
   }
@@ -101,15 +137,21 @@ export function PhotoViewer({
       const hero = rail.current
         ?.querySelectorAll<HTMLElement>('[data-sheet]')
         [frame]?.querySelector('img');
-      if (!el || !opener.hasAttribute('data-print') || !card || !hero) {
+      if (!el || !opener.hasAttribute('data-print') || !hero) {
         return;
       }
-      pickup.current = transferPrint(el, card, hero, side, arrived => {
-        pickup.current = undefined;
-        if (arrived === 'map') {
-          onClose();
+      pickup.current = transferPrint(
+        el,
+        { card: card ?? opener, matchesPhoto: !!card },
+        hero,
+        side,
+        arrived => {
+          pickup.current = undefined;
+          if (arrived === 'map') {
+            onClose();
+          }
         }
-      });
+      );
     },
     [opener, onClose]
   );
@@ -124,6 +166,17 @@ export function PhotoViewer({
     }
     closing.current = true;
     const frame = deck.current?.hold();
+    const el = dialog.current;
+    if (el?.hasAttribute('data-cover')) {
+      const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 150,
+        easing: 'cubic-bezier(.24,.72,.28,1)',
+        fill: 'forwards',
+      });
+      fade.onfinish = onClose;
+      coverExit.current = fade;
+      return;
+    }
     if (pickup.current && frame === start) {
       pickup.current.close();
       return;
@@ -150,7 +203,10 @@ export function PhotoViewer({
             : { index: next, keep: held }
         );
       },
-      () => pickup.current?.follow()
+      () => {
+        keyboardSelection.current = false;
+        pickup.current?.follow();
+      }
     );
     if (input === 'pointer' && !reduced.matches) {
       travel('album');
@@ -170,11 +226,13 @@ export function PhotoViewer({
         cw = el.clientWidth;
         ch = el.clientHeight;
         settle();
+        revealFrame(strip.current, selected.current);
       }
     });
     observer.observe(el);
     function preference() {
       if (reduced.matches) {
+        light.current?.getAnimations().forEach(fade => fade.cancel());
         settle();
       }
     }
@@ -200,18 +258,48 @@ export function PhotoViewer({
   }, [opener, input, start, onClose, travel]);
 
   useLayoutEffect(() => {
-    const roll = strip.current;
-    const frame = roll?.children[index];
-    if (!roll || !(frame instanceof HTMLElement)) {
+    revealFrame(strip.current, index);
+  }, [index]);
+
+  useLayoutEffect(() => {
+    const image = rail.current?.querySelector<HTMLImageElement>(
+      '[data-sheet][aria-hidden="false"] img'
+    );
+    const layer = light.current!;
+    const base = underlight.current!.getContext('2d');
+    const top = layer.getContext('2d');
+    if (!image || !base || !top) {
       return;
     }
-    const left = frame.offsetLeft,
-      right = left + frame.offsetWidth;
-    if (left < roll.scrollLeft) {
-      roll.scrollLeft = left;
-    } else if (right > roll.scrollLeft + roll.clientWidth) {
-      roll.scrollLeft = right - roll.clientWidth;
+    const reduced = matchMedia(REDUCE);
+    const instant = keyboardSelection.current;
+    if (instant) {
+      layer.getAnimations().forEach(fade => fade.cancel());
     }
+    const illuminate = () => {
+      if (!image.naturalWidth) {
+        return;
+      }
+      // Preserve the visible blend when a new print interrupts the fade.
+      const [fade] = layer.getAnimations();
+      base.globalAlpha = fade?.effect?.getComputedTiming().progress ?? 1;
+      base.drawImage(layer, 0, 0);
+      fade?.cancel();
+      top.imageSmoothingQuality = 'high';
+      top.drawImage(image, 0, 0, layer.width, layer.height);
+      if (!instant && !reduced.matches) {
+        layer.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 280,
+          easing: 'cubic-bezier(.24,.72,.28,1)',
+        });
+      }
+    };
+    if (image.complete) {
+      illuminate();
+    } else {
+      image.addEventListener('load', illuminate, { once: true });
+    }
+    return () => image.removeEventListener('load', illuminate);
   }, [index]);
 
   function preparePrint(image: HTMLImageElement | null, i: number) {
@@ -257,6 +345,7 @@ export function PhotoViewer({
     if (closing.current) {
       return;
     }
+    keyboardSelection.current = detail === 0;
     if (detail === 0) {
       stopPickup();
     } else if (next !== selected.current) {
@@ -286,7 +375,11 @@ export function PhotoViewer({
         dismiss('keyboard');
       }}
       onClick={event => {
-        if (event.target === dialog.current) {
+        if (
+          event.target === dialog.current ||
+          (event.target instanceof Element &&
+            event.target.hasAttribute('data-album-desk'))
+        ) {
           dismiss(event.detail ? 'pointer' : 'keyboard');
         }
       }}
@@ -307,7 +400,12 @@ export function PhotoViewer({
         }
       }}
     >
-      <div className={styles.shade} data-album-shade="" aria-hidden="true" />
+      <div className={styles.shade} data-album-shade="" aria-hidden="true">
+        <div className={styles.light}>
+          <canvas ref={underlight} width="16" height="12" />
+          <canvas ref={light} width="16" height="12" />
+        </div>
+      </div>
       <div className={styles.desk} data-album-desk="">
         <div className={styles.toolbar}>
           <button
@@ -327,6 +425,7 @@ export function PhotoViewer({
             tabIndex={-1}
             onWheelCapture={e => {
               if (!closing.current && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                keyboardSelection.current = false;
                 pickup.current?.follow();
               }
             }}
@@ -346,58 +445,76 @@ export function PhotoViewer({
                   }}
                 />
               ))}
-              <div
-                className={styles.pile}
-                style={{ width: `${100 / photos.length}%` }}
-              >
-                {photos.map((item, i) => (
-                  <div
-                    key={i}
-                    className={styles.slide}
-                    data-sheet=""
-                    aria-hidden={i !== index}
-                  >
-                    {(Math.abs(i - index) <= 1 || keep.includes(i)) && (
-                      <>
-                        <Image
-                          className={styles.print}
-                          ref={node => preparePrint(node, i)}
-                          onLoad={event => preparePrint(event.currentTarget, i)}
-                          style={
-                            item.width && item.height
-                              ? sizePrint(item.width, item.height)
-                              : undefined
-                          }
-                          src={item.src}
-                          alt={item.alt}
-                          width={item.width ?? PREPARED_PRINT_EDGE}
-                          height={item.height ?? 640}
-                          sizes="(max-width: 1024px) 94vw, 960px"
-                          unoptimized={
-                            Math.max(
-                              item.width ?? Infinity,
-                              item.height ?? Infinity
-                            ) <= PREPARED_PRINT_EDGE
-                          }
-                          draggable={false}
-                          fetchPriority={i === index ? 'high' : 'low'}
-                          loading="eager"
-                        />
-                        <div className={styles.caption} data-caption="">
-                          <div className={styles.inscription}>
-                            <h2 className={styles.noteTitle}>{item.title}</h2>
-                            <p className={styles.place}>
-                              {name}
-                              {name !== country && ' · ' + country}
-                            </p>
+            </div>
+            <div className={styles.pile}>
+              {photos.map((item, i) => {
+                const loaded = Math.abs(i - index) <= 1 || keep.includes(i);
+                const size =
+                  item.width && item.height
+                    ? sizePrint(item.width, item.height)
+                    : undefined;
+                return (
+                  <Fragment key={i}>
+                    <div
+                      className={styles.slide}
+                      data-sheet=""
+                      aria-hidden={i !== index}
+                    >
+                      {loaded && (
+                        <>
+                          <Image
+                            className={styles.print}
+                            ref={node => preparePrint(node, i)}
+                            onLoad={event =>
+                              preparePrint(event.currentTarget, i)
+                            }
+                            style={size}
+                            src={item.src}
+                            alt={item.alt}
+                            width={item.width ?? PREPARED_PRINT_EDGE}
+                            height={item.height ?? 640}
+                            sizes="(max-width: 1024px) 94vw, 960px"
+                            unoptimized={
+                              Math.max(
+                                item.width ?? Infinity,
+                                item.height ?? Infinity
+                              ) <= PREPARED_PRINT_EDGE
+                            }
+                            draggable={false}
+                            fetchPriority={i === index ? 'high' : 'low'}
+                            loading="eager"
+                          />
+                          <div className={styles.caption} data-caption="">
+                            <div className={styles.inscription}>
+                              <h2 className={styles.noteTitle}>{item.title}</h2>
+                              <p className={styles.place}>
+                                {name}
+                                {name !== country && ' · ' + country}
+                              </p>
+                            </div>
+                            <Postmark id={cityId} />
                           </div>
-                          <Postmark id={cityId} />
-                        </div>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
+                        </>
+                      )}
+                    </div>
+                    <div className={styles.backing} aria-hidden="true">
+                      <div
+                        style={size}
+                        className={styles.stack}
+                        data-stack=""
+                        aria-hidden="true"
+                      >
+                        {loaded &&
+                          photos.slice(i + 1, i + 3).map(photo => (
+                            <div key={photo.src} className={styles.backPrint}>
+                              <FilmImage photo={photo} />
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  </Fragment>
+                );
+              })}
             </div>
           </div>
           {photos.map((item, i) => {
@@ -410,7 +527,10 @@ export function PhotoViewer({
                 aria-hidden={!active}
               >
                 {item.note && <p className={styles.hand}>{item.note}</p>}
-                <PhotoCredit photo={item} />
+                <PhotoCredit
+                  photo={item}
+                  position={`${frameNumber(i)} / ${photos.length}`}
+                />
               </div>
             );
           })}
@@ -435,13 +555,7 @@ export function PhotoViewer({
                   tabIndex={index === i ? 0 : -1}
                   onClick={e => select(i, e.detail)}
                 >
-                  <Image
-                    src={item.src}
-                    alt=""
-                    width={76}
-                    height={48}
-                    draggable={false}
-                  />
+                  <FilmImage photo={item} />
                 </button>
               ))}
             </div>

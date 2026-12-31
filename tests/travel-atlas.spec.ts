@@ -551,8 +551,18 @@ test('첫 비행 건너뛰기, 사진 탐색과 같은 페이지 새로고침', 
   await page.keyboard.press('Enter');
   const viewer = page.getByRole('dialog');
   await expect(viewer).toBeVisible();
+  await viewer.evaluate(el =>
+    el.querySelectorAll<HTMLImageElement>('[data-sheet] img')[1].decode()
+  );
   await page.keyboard.press('ArrowRight');
   await expect(viewer.getByRole('heading')).toHaveText('Downhill');
+  expect(
+    await viewer.evaluate(
+      el =>
+        [...el.querySelectorAll('canvas')].flatMap(c => c.getAnimations())
+          .length
+    )
+  ).toBe(0);
   await page.keyboard.press('Escape');
   await expect(photo).toBeFocused();
   await page.reload();
@@ -635,7 +645,17 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
   await second.press('End');
   const exposures = film.locator('button[aria-pressed]');
   const last = exposures.last();
+  const count = await exposures.count();
   await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await expect(
+    album.getByText(`${count} / ${count}`, { exact: true })
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(last).toBeInViewport({ ratio: 0.99 });
   await page.keyboard.press('ArrowRight');
   await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
   await rail.evaluate(async el => {
@@ -683,7 +703,13 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
   const cover = page.getByRole('button', { name: 'London 사진첩 열기' });
   await cover.press('Enter');
   await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
-  await album.getByRole('button', { name: '사진 닫기' }).click();
+  const exit = await album.evaluate(el => {
+    el.querySelector('[aria-label="사진 닫기"]')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, detail: 1 })
+    );
+    return el.getAnimations().map(a => a.effect?.getTiming().duration);
+  });
+  expect(exit).toEqual([150]);
   await expect(cover).toBeFocused();
 });
 
@@ -741,26 +767,13 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
     );
     await new Promise(requestAnimationFrame);
     const sheets = Array.from(el.querySelectorAll('[data-sheet]'));
-    const faces = el
-      .getAnimations({ subtree: true })
-      .filter(a =>
-        sheets.some(
-          s => a.effect instanceof KeyframeEffect && a.effect.target === s
-        )
-      );
-    for (const a of faces) {
-      a.pause();
-      a.currentTime = Number(a.effect!.getTiming().duration) * 0.4;
-    }
     const moving = sheets.flatMap((s, i) =>
       getComputedStyle(s).visibility === 'visible' ? [i] : []
     );
-    for (const a of faces) {
-      a.play();
-    }
     return moving;
   });
   expect(turn).toEqual([1, 3]);
+  await expect(viewer.locator('[data-turning]')).toHaveCount(0);
   await expect(viewer.getByRole('heading')).toHaveText('Barceloneta');
   await expect
     .poll(() =>
@@ -782,6 +795,64 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
     page.getByRole('button', { name: 'Downhill 사진 열기' })
   ).toBeFocused();
   await expect(page.locator('[data-in-transit]')).toHaveCount(0);
+});
+
+test('다음 인화지는 두 장까지만 포개지고 마지막 장에서는 사라진다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url);
+  await page.locator('[data-print]').first().click();
+  const album = page.getByRole('dialog');
+  const front = album.locator('[data-sheet][aria-hidden="false"]');
+  const stack = album.locator(
+    '[data-sheet][aria-hidden="false"] + div [data-stack]'
+  );
+  const film = album.locator('nav button[aria-pressed]');
+  await expect(stack).toHaveAttribute('aria-hidden', 'true');
+  await expect(stack.locator('img')).toHaveCount(2);
+  const edges = await front.evaluate(el => {
+    const photo = el.querySelector('img')!.getBoundingClientRect();
+    const [next, last] = Array.from(
+      el.nextElementSibling!.querySelectorAll('[data-stack] > *'),
+      item => item.getBoundingClientRect()
+    );
+    return [next.right - photo.right, photo.left - last.left];
+  });
+  for (const edge of edges) {
+    expect(edge).toBeGreaterThan(5);
+  }
+  await film.first().press('End');
+  await expect(stack.locator('img')).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
+  await expect(stack.locator('img')).toHaveCount(1);
+  const lastPhoto = await film.last().locator('img').getAttribute('src');
+  await expect(stack.locator('img')).toHaveAttribute('src', lastPhoto!);
+});
+
+test('지도에 없는 필름 사진도 닫을 때 인화지가 돌아간다', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  const opener = page.locator('[data-print]').first();
+  await opener.click();
+  const viewer = page.getByRole('dialog');
+  await viewer
+    .getByRole('button', { name: '01 Sagrada Família 사진으로 이동' })
+    .press('End');
+  await expect(viewer.getByRole('heading')).toHaveText('Cafè');
+  await viewer
+    .locator('[data-sheet][aria-hidden="false"] img')
+    .evaluate(image => (image as HTMLImageElement).decode());
+  const returning = await viewer.evaluate(el => {
+    el.querySelector<HTMLButtonElement>(
+      '[aria-label="사진 닫기"]'
+    )!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    return !!el.querySelector('[data-moving-paper]');
+  });
+  expect(returning).toBe(true);
+  await expect(viewer).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test('일본 메뉴 키보드 탐색과 재생 중 모션 감소', async ({ page }) => {
@@ -978,6 +1049,11 @@ async function printPointer(page: Page, engine: string) {
           type: 'touchStart',
           touchPoints: [{ x, y }],
         }),
+      move: (x: number, y: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y }],
+        }),
       up: () =>
         cdp.send('Input.dispatchTouchEvent', {
           type: 'touchEnd',
@@ -990,9 +1066,381 @@ async function printPointer(page: Page, engine: string) {
       await page.mouse.move(x, y);
       await page.mouse.down();
     },
+    move: (x: number, y: number) => page.mouse.move(x, y),
     up: () => page.mouse.up(),
   };
 }
+
+test('처음 밀 때 맨 위 인화지만 움직이고 뒷장은 제자리에 남는다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const rail = page.locator('[data-photo-rail]');
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const left = (element: typeof rail) =>
+    element.evaluate(node => node.getBoundingClientRect().left);
+  // Measure the print rather than its layout container.
+  const center = (element: typeof rail) =>
+    element.locator('img').evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.left + rect.width / 2;
+    });
+  for (const [index, direction] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    const stack = rail.locator('[data-stack]').nth(index);
+    const front = rail.locator('[data-sheet]').nth(index);
+    const under = rail.locator('[data-sheet]').nth(index + 1);
+    await page
+      .locator('dialog nav button[aria-pressed]')
+      .nth(index)
+      .press('Enter');
+    await expect(front).toHaveAttribute('aria-hidden', 'false');
+    const backLeft = await left(stack);
+    const start = await center(front);
+    const underLeft = await left(under);
+    await pointer.down(195, 340);
+    for (const distance of [18, 36, 65, 18]) {
+      await pointer.move(195 - direction * distance, 340);
+      // Chromium can dispatch a coalesced touch move on the next animation frame.
+      await expect
+        .poll(async () =>
+          Math.abs(direction * (start - (await center(front))) - distance)
+        )
+        .toBeLessThan(1);
+      expect(Math.abs((await left(stack)) - backLeft)).toBeLessThan(0.5);
+      expect(Math.abs((await left(under)) - underLeft)).toBeLessThan(0.5);
+      await expect(under).toBeVisible();
+      await expect(under).toHaveCSS('opacity', '1');
+    }
+    await pointer.up();
+    await expect(rail).not.toHaveAttribute('data-turning', '');
+    await expect(front).toHaveAttribute('aria-hidden', 'false');
+  }
+});
+
+test('세로로 밀어도 인화지는 필름 위에 있고 화면의 스크롤 영역은 늘지 않는다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const album = page.getByRole('dialog');
+  await expect(album.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const height = await album.evaluate(el => el.scrollHeight);
+  await pointer.down(195, 300);
+  await pointer.move(195, 545);
+  await expect
+    .poll(() =>
+      album.evaluate(el => {
+        const strip = el.querySelector('nav')!.getBoundingClientRect();
+        return (
+          document.elementFromPoint(195, strip.top + strip.height / 2) ===
+          el.querySelector('[data-sheet] img')
+        );
+      })
+    )
+    .toBe(true);
+  expect(await album.evaluate(el => el.scrollHeight)).toBe(height);
+  await pointer.up();
+  await expect(album.locator('[data-turning]')).toHaveCount(0);
+  await expect(album.getByRole('heading')).toHaveText('Downhill');
+});
+
+test('제목을 다시 잡아 당겨도 한 장 전체가 원점으로 돌아온다', async ({
+  page,
+  browserName,
+}) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const album = page.getByRole('dialog');
+  await expect(album.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const caption = album.locator('[data-caption]').first();
+  const box = (await caption.boundingBox())!;
+  await pointer.down(195, 350);
+  await pointer.move(195, 250);
+  await page.evaluate(() => new Promise(done => setTimeout(done, 110)));
+  // Keep browser round-trip latency from moving the caption past the contact.
+  await page.clock.pauseAt(now + 60_000);
+  await pointer.up();
+  await page.clock.runFor(32);
+  const y = (await caption.boundingBox())!.y + box.height / 2;
+  await pointer.down(170, y);
+  await page.clock.resume();
+  const grabbed = (await caption.boundingBox())!;
+  await page.evaluate(() => new Promise(done => setTimeout(done, 200)));
+  expect(Math.abs((await caption.boundingBox())!.y - grabbed.y)).toBeLessThan(
+    1
+  );
+  await pointer.move(170, y + 36);
+  await pointer.move(170, y + 100);
+  await pointer.up();
+  await expect(album.locator('[data-turning]')).toHaveCount(0);
+  await expect(album.getByRole('heading')).toHaveText('Sagrada Família');
+});
+
+test('넘기는 도중 필름을 다시 선택하고 모션을 줄여도 목적지가 유지된다', async ({
+  page,
+  browserName,
+}) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const album = page.getByRole('dialog');
+  await expect(album.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  await pointer.down(195, 340);
+  await pointer.move(195, 240);
+  await page.evaluate(() => new Promise(done => setTimeout(done, 110)));
+  await page.clock.pauseAt(now + 60_000);
+  await pointer.up();
+  await page.clock.runFor(32);
+  const selected = await album.evaluate(el => {
+    const second = el.querySelectorAll('nav [aria-pressed]')[1];
+    const selected = second.getAttribute('aria-pressed');
+    second.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    return selected;
+  });
+  await page.clock.runFor(16);
+  const position = await album.evaluate(el => {
+    const first = el.querySelector('[data-sheet]')!;
+    const m = new DOMMatrix(getComputedStyle(first).transform);
+    return { x: m.e, y: m.f };
+  });
+  expect(selected).toBe('true');
+  expect(Math.abs(position.x)).toBeLessThan(1);
+  expect(position.y).toBeLessThanOrEqual(-99);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.resume();
+  await expect(album.locator('[data-turning]')).toHaveCount(0);
+  await expect(album.getByRole('heading')).toHaveText('Downhill');
+});
+
+test('빠르게 연속으로 두 번 밀면 정착을 기다리지 않고 두 장을 넘긴다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const viewer = page.getByRole('dialog');
+  for (const [direction, title] of [
+    [1, 'One Light'],
+    [-1, 'Window Seat'],
+  ] as const) {
+    for (let i = 0; i < 2; i++) {
+      await pointer.down(195, 340);
+      await pointer.move(195 - direction * 102, 340);
+      await pointer.up();
+    }
+    await expect
+      .poll(() =>
+        viewer.evaluate(el => el.getAnimations({ subtree: true }).length)
+      )
+      .toBe(0);
+    await expect(viewer.locator('[data-turning]')).toHaveCount(0);
+    await expect(viewer.getByRole('heading')).toHaveText(title);
+  }
+});
+
+test('짧게 여러 번 밀어도 한 번에 한 장씩 다음 사진으로 이동한다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  for (const [direction, title] of [
+    [1, 'Window Seat'],
+    [-1, 'A la taula'],
+  ] as const) {
+    for (let i = 0; i < 4; i++) {
+      await pointer.down(195, 340);
+      // Pausing before the next stroke must not merge two distinct swipes.
+      await page.evaluate(() => new Promise(done => setTimeout(done, 140)));
+      for (const dx of [17, 39, 68]) {
+        await pointer.move(195 - direction * dx, 340 - dx / 8);
+      }
+      // Include a brief pause so distance alone must also carry a deliberate stroke.
+      await page.evaluate(() => new Promise(done => setTimeout(done, 95)));
+      await pointer.up();
+    }
+    await expect(viewer.locator('[data-turning]')).toHaveCount(0);
+    await expect(viewer.getByRole('heading')).toHaveText(title);
+  }
+});
+
+test('인화지 양쪽이 함께 손을 따라가고 화면 가장자리까지 이어진다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const rail = page.locator('[data-photo-rail]');
+  const print = rail.locator('[data-sheet]').first().locator('img');
+  const start = (await print.boundingBox())!;
+  await pointer.down(290, 340);
+  await pointer.move(188, 340);
+  await expect
+    .poll(async () => (await print.boundingBox())!.x)
+    .toBeLessThan(start.x - 1);
+  const result = await print.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const matrix = new DOMMatrix(
+      getComputedStyle(node.parentElement!).transform
+    );
+    return {
+      width: box.width,
+      center: box.x + box.width / 2,
+      scale: Math.hypot(matrix.a, matrix.b),
+      atEdge: document.elementFromPoint(1, 340) === node,
+    };
+  });
+  await pointer.up();
+  expect(Math.abs(result.width - start.width)).toBeLessThan(8);
+  expect(result.scale).toBeCloseTo(1, 3);
+  expect(
+    Math.abs(result.center - (start.x + start.width / 2 - 102))
+  ).toBeLessThan(3);
+  expect(result.atEdge).toBe(true);
+});
+
+test('어느 쪽으로 밀어도 민 방향으로 움직이고 다음 한 장이 보인다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const film = viewer.locator('nav [aria-pressed]');
+  for (const [index, [dx, dy]] of [
+    [103, 0],
+    [0, -102],
+    [0, 103],
+    [-84, 84],
+    [80, -90],
+    [-100, 0],
+  ].entries()) {
+    const front = viewer.locator('[data-sheet]').nth(index);
+    await pointer.down(195, 340);
+    await pointer.move(195 + dx, 340 + dy);
+    await expect
+      .poll(() =>
+        front.evaluate(
+          (sheet, [x, y]) => {
+            const m = new DOMMatrix(getComputedStyle(sheet).transform);
+            return Math.hypot(m.e - x, m.f - y);
+          },
+          [dx, dy]
+        )
+      )
+      .toBeLessThan(2);
+    await pointer.up();
+    await expect(viewer.locator('[data-turning]')).toHaveCount(0);
+    await expect(film.nth(index + 1)).toHaveAttribute('aria-pressed', 'true');
+  }
+  await viewer.getByRole('button', { name: '이전 사진', exact: true }).click();
+  await expect(film.nth(5)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(film.nth(4)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('교대로 빠르게 밀어도 매번 다음 장으로 넘어가고 마지막 사진을 밀면 첫 장으로 돌아온다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const film = viewer.locator('nav [aria-pressed]');
+  for (const dx of [-90, 90, -90, 90]) {
+    await pointer.down(195, 340);
+    await pointer.move(195 + dx, 340);
+    await pointer.up();
+  }
+  await expect(viewer.locator('[data-turning]')).toHaveCount(0);
+  await expect(film.nth(4)).toHaveAttribute('aria-pressed', 'true');
+  await film.nth(4).press('End');
+  await expect(film.last()).toHaveAttribute('aria-pressed', 'true');
+  await pointer.down(195, 340);
+  await pointer.move(295, 340);
+  await pointer.move(85, 340);
+  await pointer.up();
+  await expect(viewer.locator('[data-turning]')).toHaveCount(0);
+  await expect(film.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('인화지 모서리가 여백이 충분한 화면에서 잘리지 않는다', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await page.getByRole('button', { name: '비행 건너뛰기' }).click();
+  await page.locator('[data-print]').first().click();
+  await expect(page.locator('[data-moving-paper]')).toHaveCount(0);
+  const pointer = await printPointer(page, browserName);
+  const rail = page.locator('[data-photo-rail]');
+  const print = rail.locator('[data-sheet]').first().locator('img');
+  const start = (await print.boundingBox())!;
+  await pointer.down(790, 340);
+  await pointer.move(688, 340);
+  await expect
+    .poll(async () => (await print.boundingBox())!.x)
+    .toBeLessThan(start.x - 1);
+  const margins = await rail.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [...el.querySelectorAll('[data-sheet] img, [data-caption]')]
+      .filter(node => getComputedStyle(node).visibility === 'visible')
+      .flatMap(node => {
+        const box = node.getBoundingClientRect();
+        return [
+          box.left - r.left,
+          r.right - box.right,
+          box.top - r.top,
+          r.bottom - box.bottom,
+        ];
+      });
+  });
+  await pointer.up();
+  expect(Math.min(...margins)).toBeGreaterThan(0);
+});
 
 test('가로로 넘기는 인화지를 다시 짚으면 손 아래에 멈춘다', async ({
   page,
