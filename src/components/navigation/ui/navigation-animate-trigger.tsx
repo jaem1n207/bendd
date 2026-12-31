@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, type ReactNode } from 'react';
 
+import { DocumentScript } from '@/components/client-gate';
 import {
   DOCK_INITIAL_SIZE_SCRIPT,
   DOCK_INITIAL_SIZE_STYLE,
@@ -21,7 +22,7 @@ export function NavigationAnimateTrigger({
   }, []);
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: DOCK_INITIAL_SIZE_SCRIPT }} />
+      <DocumentScript code={DOCK_INITIAL_SIZE_SCRIPT} />
       <DockSurface
         size={size}
         initialSizeStyle={DOCK_INITIAL_SIZE_STYLE}
