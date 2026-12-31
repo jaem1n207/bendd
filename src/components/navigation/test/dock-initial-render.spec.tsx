@@ -1,5 +1,5 @@
 import { runInNewContext } from 'node:vm';
-import { act } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -54,6 +54,11 @@ afterEach(() => {
   document.documentElement.style.removeProperty('--site-dock-size');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test('does not insert a document initialization script on client mount', () => {
+  const { container } = render(content);
+  expect(container.querySelector('script')).toBeNull();
 });
 
 test('uses the saved size before hydration and keeps it when React takes over', async () => {

@@ -20,6 +20,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { returnHome } from '@/components/boarding';
+import { DocumentScript } from '@/components/client-gate';
 import { useSoundStore } from '@/components/sound';
 import { FlightMode, WAKE_SECONDS } from '@/components/travel-atlas/lib/flight';
 import {
@@ -171,7 +172,7 @@ function AtlasScene() {
       suppressHydrationWarning
       aria-labelledby="atlas-title"
     >
-      <script dangerouslySetInnerHTML={{ __html: ATLAS_ENTRY_SCRIPT }} />
+      <DocumentScript code={ATLAS_ENTRY_SCRIPT} />
       <h1 id="atlas-title" className="sr-only">
         Travel Atlas
       </h1>
