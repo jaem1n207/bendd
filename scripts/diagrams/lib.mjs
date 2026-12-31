@@ -1,7 +1,7 @@
 // Primitives for Next.js docs diagrams.
 //
-// Every value here was measured from diagrams already published in the docs
-// (see style-tokens.md). Coordinates are CSS px on a canvas that is normally
+// Every value here was measured from diagrams already published in the docs.
+// Coordinates are CSS px on a canvas that is normally
 // 1600 wide; render.sh screenshots at 2x. Keep colors and sizes as tokens on
 // the theme object; drawing functions take a theme `t` and return SVG strings.
 

@@ -63,7 +63,6 @@ CLAUDE.local.md
 .opencode/
 
 # AI agent tool symlinks (created by npx skills add)
-# Canonical source: .agents/skills/ — these are auto-generated symlinks
 skills-lock.json
 /skills/
 .agent/

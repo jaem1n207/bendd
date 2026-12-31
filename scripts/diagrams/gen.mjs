@@ -16,7 +16,7 @@ const only = process.argv[2] // optional: render a single diagram by name
 const dir = path.join(here, 'diagrams')
 if (!fs.existsSync(dir)) {
   console.error(
-    `No diagrams/ folder next to gen.mjs. Add diagrams/<name>.mjs (see SKILL.md).`
+    `No diagrams/ folder next to gen.mjs. Add diagrams/<name>.mjs.`
   )
   process.exit(1)
 }
