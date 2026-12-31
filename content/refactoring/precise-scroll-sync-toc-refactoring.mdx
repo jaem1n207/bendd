@@ -56,7 +56,7 @@ useEffect(() => {
 전 보통 문서를 읽을 때 위로 살짝 올려 이전 섹션의 내용을 보기도 합니다. 그래서 현재 뷰포트에 더 많은 공간을 차지하는 섹션이 있더라도 이전 섹션을 강조해주는 것이 사용자에게 더 직관적일 거라 생각했습니다.
 
 아래 영상을 보면 다시 스크롤을 위로 올려도 이전 항목이 강조되지 않는 것을 확인할 수 있습니다:
-<AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/before-active-anchor.mp4' />
+<AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/before-active-anchor.mp4' width={1122} height={746} />
 
 ## 새로운 접근 방식: 스크롤 이벤트 기반 정밀 제어
 
@@ -105,9 +105,9 @@ function useActiveAnchor(
 이 코드는 다음과 같은 이점을 제공합니다:
 
 - 픽셀 단위의 스크롤 위치를 정확히 추적할 수 있어, **더 정확하게 TOC 항목을 강조**하는 게 가능해졌습니다.
-  <AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/refactoring-active-anchor.mp4' />
+  <AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/refactoring-active-anchor.mp4' width={1166} height={806} />
 - 특정 요구사항에 맞춰 강조하는 로직을 세밀하게 조정할 수 있게 되었습니다. 예를 들어, 특정 섹션을 무시하거나 헤더의 상대적 위치를 고려하는 등의 커스텀 로직을 쉽게 추가할 수 있습니다. 아래는 최하단에 도달했을 때 마지막 항목을 강조하는 예시입니다:
-  <AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/refactoring-active-anchor-bottom.mp4' />
+  <AutoplayVideo src='/videos/content/refactoring/precise-scroll-sync-toc-refactoring/refactoring-active-anchor-bottom.mp4' width={1504} height={996} />
 
 ### 성능 최적화
 

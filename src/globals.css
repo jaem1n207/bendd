@@ -344,15 +344,42 @@
   }
 }
 
-/* On article and craft detail pages the reading rail is the visible scroll control. */
+/* 읽기 레일을 표시할 때도 목록과 같은 스크롤바 공간을 확보한다. */
 @media (min-width: 1280px) {
   html:has(#BenddDoc),
   html:has(#BenddDoc) body {
-    scrollbar-width: none;
+    scrollbar-color: transparent transparent;
   }
+}
 
-  html:has(#BenddDoc)::-webkit-scrollbar,
-  html:has(#BenddDoc) body::-webkit-scrollbar {
-    display: none;
+/* 포털과 공용 탐색도 글 목록용 폰트를 추가로 요청하지 않는다. */
+:root:has([data-shuffle-playground]) {
+  --font-sans: var(--font-interface-sans), system-ui, sans-serif;
+}
+
+/* head만 도착한 스트리밍 프레임에서도 지도는 뷰포트 끝까지 차지한다. */
+html:has(meta[name='bendd-surface'][content='travel-atlas'], #atlas-title) {
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-atlas-return] [data-bendd-wordmark] {
+    display: inline-block;
+    view-transition-name: bendd-wordmark;
+  }
+  html[data-atlas-return]::view-transition {
+    pointer-events: none;
+  }
+  html[data-atlas-return]::view-transition-group(root),
+  html[data-atlas-return]::view-transition-old(root),
+  html[data-atlas-return]::view-transition-new(root) {
+    animation-duration: 260ms;
+    animation-timing-function: ease-out;
+  }
+  html[data-atlas-return]::view-transition-group(bendd-wordmark) {
+    animation-duration: 350ms;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.22, 1);
   }
 }

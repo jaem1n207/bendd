@@ -13,7 +13,7 @@ vi.mock('next-themes', () => ({
 }));
 
 import { track } from '@vercel/analytics';
-import { useThemeManager } from './use-theme-manger';
+import { useThemeManager } from '@/components/theme/use-theme-manger';
 
 describe('useThemeManager — analytics deferral', () => {
   let originalRIC: typeof globalThis.requestIdleCallback;

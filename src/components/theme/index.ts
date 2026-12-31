@@ -1,2 +1,2 @@
-export { ThemeProvider } from './theme-provider';
-export { ThemeSwitcher } from './theme-switcher';
+export { ThemeProvider } from '@/components/theme/theme-provider';
+export { ThemeSwitcher } from '@/components/theme/theme-switcher';

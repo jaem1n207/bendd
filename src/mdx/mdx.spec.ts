@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type Route } from 'next';
 
-import type { Article } from '@/mdx/mdx';
+import { readArticles, type Article } from '@/mdx/mdx';
 
 // --- Test fixtures ---
 
@@ -335,43 +338,36 @@ describe('formatCraftsForDisplay', () => {
 });
 
 describe('readArticles', () => {
-  let readArticles: typeof import('@/mdx/mdx').readArticles;
-  let fs: typeof import('node:fs');
+  let directory: string;
 
-  beforeAll(async () => {
-    vi.mock('node:fs');
-    fs = await import('node:fs');
-    ({ readArticles } = await import('@/mdx/mdx'));
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'bendd-content-'));
   });
 
-  afterAll(() => {
-    vi.restoreAllMocks();
+  afterEach(() => {
+    rmSync(directory, { recursive: true });
   });
 
   it('content 디렉토리에서 MDX 파일을 읽는다', () => {
-    const mockDirents = [
-      { name: 'test-article.mdx', isDirectory: () => false },
-      { name: 'not-mdx.txt', isDirectory: () => false },
-    ];
-    vi.mocked(fs.readdirSync).mockReturnValue(mockDirents as any);
-    vi.mocked(fs.readFileSync).mockReturnValue(
-      `---\ntitle: '테스트'\npublishedAt: '2025-01-01'\ncategory: 'react'\ndescription: '테스트 설명'\nsummary: '테스트 요약'\n---\n# 내용`
+    writeFileSync(
+      join(directory, 'test-article.mdx'),
+      `---
+title: '테스트'
+publishedAt: '2025-01-01'
+category: 'react'
+description: '테스트용 설명입니다.'
+summary: '테스트 요약'
+---
+# 내용`
     );
-
-    const articles = readArticles('/mock/content');
+    const articles = readArticles(directory);
     expect(articles).toHaveLength(1);
     expect(articles[0].slug).toBe('test-article');
     expect(articles[0].metadata.title).toBe('테스트');
   });
 
   it('.mdx가 아닌 파일은 무시한다', () => {
-    const mockDirents = [
-      { name: 'readme.md', isDirectory: () => false },
-      { name: 'config.json', isDirectory: () => false },
-    ];
-    vi.mocked(fs.readdirSync).mockReturnValue(mockDirents as any);
-
-    const articles = readArticles('/mock/content');
-    expect(articles).toHaveLength(0);
+    writeFileSync(join(directory, 'readme.md'), 'ignored');
+    expect(readArticles(directory)).toHaveLength(0);
   });
 });

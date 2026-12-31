@@ -1,11 +1,11 @@
 .magic-move-debug-style .shiki-magic-move-move {
-  background: #8883;
+  background: hsl(0 0% 53.333% / 0.2);
 }
 .magic-move-debug-style .shiki-magic-move-enter-active {
-  background: rgba(92, 183, 47, 0.3);
+  background: hsl(100.147 59.13% 45.098% / 0.3);
 }
 .magic-move-debug-style .shiki-magic-move-leave-active {
-  background: rgba(183, 47, 47, 0.533);
+  background: hsl(0 59.13% 45.098% / 0.533);
 }
 
 /* Keep token movement on transform/opacity; never inherit transition: all. */
@@ -44,4 +44,9 @@
 [data-step-motion='immediate'] .shiki-magic-move-container {
   height: auto !important;
   width: auto !important;
+}
+
+/* 단계가 바뀌어도 다음 문단과 조작부는 같은 위치를 유지한다. */
+[data-step-motion] .shiki-magic-move-container {
+  min-block-size: calc(var(--snippet-lines) * 1lh + 1.5rem);
 }

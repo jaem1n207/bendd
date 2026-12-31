@@ -10,7 +10,9 @@ let previousPathname: string | null = null;
 
 export function recordPathname(pathname: string): void {
   // StrictMode 재실행 등으로 같은 경로가 중복 기록되면 직전 경로가 유실된다
-  if (pathname === lastPathname) return;
+  if (pathname === lastPathname) {
+    return;
+  }
   previousPathname = lastPathname;
   lastPathname = pathname;
 }

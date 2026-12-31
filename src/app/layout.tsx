@@ -89,7 +89,7 @@ export default function RootLayout({
           <TooltipProvider>
             <Signature />
             <div className="flex min-h-svh flex-col">
-              <div className="flex-1">{children}</div>
+              <div className="min-h-svh flex-1">{children}</div>
               <AnalyticsConsentControl />
             </div>
             <footer

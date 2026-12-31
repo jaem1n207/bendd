@@ -2,7 +2,8 @@ import { isValidElement, type ReactNode } from 'react';
 import { z } from 'zod';
 
 import { cn } from '@/lib/utils';
-import styles from './steps.module.css';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
+import styles from '@/mdx/components/steps/steps.module.css';
 
 type StepsProps = z.infer<typeof StepsSchema>;
 
@@ -17,7 +18,7 @@ const StepsSchema = z.object({
   className: z.string().optional(),
 });
 
-export function MDXSteps({ children, className }: StepsProps) {
+function Steps({ children, className }: StepsProps) {
   return (
     <div
       className={cn(
@@ -31,3 +32,5 @@ export function MDXSteps({ children, className }: StepsProps) {
     </div>
   );
 }
+
+export const MDXSteps = createMDXComponent(Steps, StepsSchema);

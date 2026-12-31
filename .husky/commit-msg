@@ -1,0 +1,11 @@
+node --input-type=module - "$1" <<'JS'
+import { readFileSync } from 'node:fs';
+
+const [subject] = readFileSync(process.argv[2], 'utf8').split(/\r?\n/);
+const generated = /^(Merge |Revert "|fixup! |squash! |amend! )/;
+const conventional = /^[a-z]+(?:\([^)]+\))?!?: .*[가-힣]/;
+if (!generated.test(subject) && !conventional.test(subject)) {
+  console.error('커밋 제목 형식 예시  fix(mdx): 속성 검사');
+  process.exitCode = 1;
+}
+JS

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { DockDemo } from '@/components/home/ui/dock-demo';
+import { DockDemo } from '@/components/home';
 import { useDockPreferences } from '@/components/navigation/model/dock-preferences';
 import { DockSeparator } from '@/components/navigation/ui/dock-separator';
 import { DockSurface } from '@/components/navigation/ui/dock-surface';

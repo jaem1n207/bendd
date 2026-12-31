@@ -137,8 +137,12 @@ export function pickNearest({
 
   for (let index = 0; index < rects.length; index++) {
     const r = rects[index];
-    if (!r) continue;
-    if (isDisabled?.(index)) continue;
+    if (!r) {
+      continue;
+    }
+    if (isDisabled?.(index)) {
+      continue;
+    }
 
     if (axis === 'xy') {
       const left = containerRect.left + (border.x + r.left - scroll.x) * scaleX;
@@ -268,7 +272,9 @@ export function useFluidHover<T extends HTMLElement>(
    */
   const runMeasurement = useCallback(() => {
     const container = containerRef.current;
-    if (!container) return false;
+    if (!container) {
+      return false;
+    }
     const rects: ItemRect[] = [];
     let everyItemHasLayout = true;
     itemsRef.current.forEach((element, index) => {
@@ -313,7 +319,9 @@ export function useFluidHover<T extends HTMLElement>(
         width: element.offsetWidth,
       };
     });
-    if (!everyItemHasLayout) return false;
+    if (!everyItemHasLayout) {
+      return false;
+    }
     // Skip the state update when nothing moved (a cheap top/left/width/height
     // compare) so redundant remeasures don't churn re-renders.
     const prev = itemRectsRef.current;
@@ -321,7 +329,9 @@ export function useFluidHover<T extends HTMLElement>(
     for (let i = 0; !changed && i < rects.length; i++) {
       const p = prev[i];
       const r = rects[i];
-      if (p === r) continue; // both undefined (sparse slot)
+      if (p === r) {
+        continue;
+      } // both undefined (sparse slot)
       changed =
         !p ||
         !r ||
@@ -392,11 +402,14 @@ export function useFluidHover<T extends HTMLElement>(
       if (element) {
         itemsRef.current.set(index, element);
         getItemRo()?.observe(element);
-        if (index === activeIndexRef.current)
+        if (index === activeIndexRef.current) {
           element.setAttribute(ACTIVE_ATTR, '');
+        }
       } else {
         const previous = itemsRef.current.get(index);
-        if (previous) itemRoRef.current?.unobserve(previous);
+        if (previous) {
+          itemRoRef.current?.unobserve(previous);
+        }
         // The mark leaves with the element: a row that only moved to another
         // index (a filtering list re-ordering) must not carry it there.
         previous?.removeAttribute(ACTIVE_ATTR);
@@ -432,7 +445,9 @@ export function useFluidHover<T extends HTMLElement>(
       rafIdRef.current = requestAnimationFrame(() => {
         rafIdRef.current = null;
         const container = containerRef.current;
-        if (!container) return;
+        if (!container) {
+          return;
+        }
         setActiveIndex(
           pickNearest({
             axis,
@@ -473,31 +488,47 @@ export function useFluidHover<T extends HTMLElement>(
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       const target = e.target as Node | null;
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       // Inside an item: the item owns the click.
       for (const element of itemsRef.current.values()) {
-        if (element.contains(target)) return;
+        if (element.contains(target)) {
+          return;
+        }
       }
       // A row that unmounted while its own click was still bubbling (a pick
       // whose primitive re-renders the list synchronously, like a "create"
       // row that becomes a real item) already landed; it is not a gap.
-      if (!target.isConnected) return;
+      if (!target.isConnected) {
+        return;
+      }
       // A control that sits between the rows (a search field at the top of
       // a menu, a footer button) keeps its own click too.
       const control = (target as Element).closest?.(
         "input, textarea, select, button, a, summary, [contenteditable], [role='textbox'], [role='searchbox'], [role='button']"
       );
-      if (control) return;
-      if (gapClick === false) return;
+      if (control) {
+        return;
+      }
+      if (gapClick === false) {
+        return;
+      }
       const index = activeIndexRef.current;
-      if (index === null) return;
+      if (index === null) {
+        return;
+      }
       const element = itemsRef.current.get(index);
-      if (!element || isItemDisabled?.(element)) return;
+      if (!element || isItemDisabled?.(element)) {
+        return;
+      }
       if (gapClickMaxDistance !== Infinity) {
         const r = element.getBoundingClientRect();
         const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
         const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
-        if (Math.hypot(dx, dy) > gapClickMaxDistance) return;
+        if (Math.hypot(dx, dy) > gapClickMaxDistance) {
+          return;
+        }
       }
       // A real DOM click on the item, so its own handlers (and the primitive
       // wrapping it, if any) run exactly as if the pointer had been inside.
@@ -513,7 +544,9 @@ export function useFluidHover<T extends HTMLElement>(
   // stay usable, and hiding overlays on every reflow would flicker them.
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
     const ro = new ResizeObserver(() =>
       scheduleMeasurement(measurementAttempts)
     );
@@ -568,7 +601,9 @@ export function useRegisterFluidHoverItem(
   ref: RefObject<HTMLElement | null>
 ) {
   useEffect(() => {
-    if (!registerItem || index === undefined) return;
+    if (!registerItem || index === undefined) {
+      return;
+    }
     registerItem(index, ref.current);
     return () => registerItem(index, null);
   }, [index, registerItem, ref]);

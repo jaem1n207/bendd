@@ -167,7 +167,9 @@ function ZoomableImage({
 
   const close = useCallback(() => {
     // 이미 닫기 진행 중이면 무시 (연속 wheel 이벤트로 인한 중복 호출 방지)
-    if (isClosingRef.current) return;
+    if (isClosingRef.current) {
+      return;
+    }
 
     // 열기 애니메이션이 시작되지 않았으면 즉시 정리 (transitionEnd가 발생하지 않으므로)
     if (!cloneAnimatedRef.current) {
@@ -225,7 +227,9 @@ function ZoomableImage({
 
   // transitionEnd가 발생하지 않는 경우를 대비한 안전장치
   useEffect(() => {
-    if (isOpen || !zoomState) return;
+    if (isOpen || !zoomState) {
+      return;
+    }
 
     const timer = setTimeout(() => {
       isClosingRef.current = false;
@@ -239,7 +243,9 @@ function ZoomableImage({
 
   // 줌 열릴 때 키보드 리스너 등록 + 스크롤 잠금
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      return;
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

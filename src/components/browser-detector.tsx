@@ -33,10 +33,14 @@ const BROWSER_MATCHERS: ReadonlyArray<readonly [BrowserName, RegExp]> = [
 export function getBrowserClassName(ua: string): string | null {
   // Samsung Internet은 UA에 Chrome 토큰을 포함하지만 별도 브라우저다.
   // 전용 스프라이트가 없으므로 기본 아이콘으로 폴백시킨다.
-  if (/\bsamsungbrowser\//i.test(ua)) return null;
+  if (/\bsamsungbrowser\//i.test(ua)) {
+    return null;
+  }
 
   const matched = BROWSER_MATCHERS.find(([, pattern]) => pattern.test(ua));
-  if (!matched) return null;
+  if (!matched) {
+    return null;
+  }
 
   const isMobile = /mobi/i.test(ua);
   return `browser-${isMobile ? 'mobile-' : ''}${matched[0]}`;

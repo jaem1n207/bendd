@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { codeToKeyedTokens } from 'shiki-magic-move/core';
 import { ShikiMagicMove, ShikiMagicMoveRenderer } from 'shiki-magic-move/react';
 import { useTheme } from 'next-themes';
@@ -79,18 +85,19 @@ function MagicMoveContent({
   content,
 }: {
   lang: string;
-  highlighter: HighlighterCore;
+  highlighter?: HighlighterCore;
   content: CodeSnippet;
 }) {
   const { resolvedTheme } = useTheme();
   const allowMotion = usePrefersReducedMotion() === false;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollPosition = useRef(0);
-  const renderMode = !resolvedTheme
-    ? CodeRenderMode.Pending
-    : allowMotion
-      ? CodeRenderMode.Animated
-      : CodeRenderMode.Static;
+  const renderMode =
+    !resolvedTheme || !highlighter
+      ? CodeRenderMode.Pending
+      : allowMotion
+        ? CodeRenderMode.Animated
+        : CodeRenderMode.Static;
   useScrollFade(scrollRef, 'x', renderMode);
 
   useEffect(() => {
@@ -100,10 +107,6 @@ function MagicMoveContent({
     }
   }, [renderMode]);
 
-  if (!resolvedTheme) {
-    return null;
-  }
-
   return (
     <div className="relative rounded-lg border border-solid border-border bg-background contrast-more:border-current dark:bg-gray-200 contrast-more:dark:border-current">
       <div
@@ -112,9 +115,24 @@ function MagicMoveContent({
         onScroll={event => {
           scrollPosition.current = event.currentTarget.scrollLeft;
         }}
-        className="scroll-fade-x overflow-x-auto overflow-y-hidden rounded-[inherit] [--scroll-fade-reveal:32px] [--scroll-fade-size:16px]"
+        className="scroll-fade-x max-h-[65svh] overflow-auto rounded-[inherit] [--scroll-fade-reveal:32px] [--scroll-fade-size:16px]"
       >
-        {allowMotion ? (
+        {!resolvedTheme || !highlighter ? (
+          <pre
+            className={`shiki-magic-move-container !text-foreground ${CODE_CLASS_NAME}`}
+          >
+            {content.content.split('\n').map((line, index) => (
+              <span key={index}>
+                <span className="select-none opacity-30">
+                  {index + 1}
+                  {'  '}
+                </span>
+                {line}
+                {'\n'}
+              </span>
+            ))}
+          </pre>
+        ) : allowMotion ? (
           <ShikiMagicMove
             className={CODE_CLASS_NAME}
             code={content.content}
@@ -157,6 +175,10 @@ function MagicMove({ codeSnippets, lang }: MagicMoveProps) {
 
   const highlighter = useHighlighter(lang);
   const displayedContent = steps[displayedStep]?.content;
+  const lineCount = Math.max(
+    1,
+    ...codeSnippets.map(({ content }) => content.split('\n').length)
+  );
 
   return (
     <StepContentStoreProvider
@@ -168,6 +190,7 @@ function MagicMove({ codeSnippets, lang }: MagicMoveProps) {
     >
       <div
         data-step-motion={motion}
+        style={{ '--snippet-lines': lineCount } as CSSProperties}
         onKeyDownCapture={() => setMotion(StepMotion.Immediate)}
         onPointerDownCapture={() => setMotion(StepMotion.Animated)}
       >
@@ -176,7 +199,7 @@ function MagicMove({ codeSnippets, lang }: MagicMoveProps) {
           <StepActions />
         </div>
         <StepInfo motion={motion} onStepSettled={setDisplayedStep} />
-        {highlighter && displayedContent && (
+        {displayedContent && (
           <div className="mt-4">
             <MagicMoveContent
               lang={lang}

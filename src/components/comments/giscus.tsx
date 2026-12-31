@@ -45,7 +45,12 @@ export function Giscus() {
   }, [theme]);
 
   return (
-    <section className="min-h-96 w-full" ref={ref}>
+    <section
+      aria-label="댓글"
+      tabIndex={0}
+      className="h-[clamp(24rem,65svh,48rem)] w-full overflow-y-auto [scrollbar-gutter:stable]"
+      ref={ref}
+    >
       {storageUnavailable && (
         <p role="status" className="text-sm text-muted-foreground">
           브라우저 저장소를 사용할 수 없어 댓글을 불러오지 못했어요.

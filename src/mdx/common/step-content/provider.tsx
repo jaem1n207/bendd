@@ -7,7 +7,7 @@ import {
   createStepContentStore,
   type StepContentState,
   type StepContentStore,
-} from './store';
+} from '@/mdx/common/step-content/store';
 
 export type StepContentStoreApi = ReturnType<typeof createStepContentStore>;
 

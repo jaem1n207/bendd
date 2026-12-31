@@ -15,6 +15,26 @@ function item(
 }
 
 describe('home reveal choreography', () => {
+  it.each([
+    [HomeViewport.Wide, 10, 8],
+    [HomeViewport.Compact, 6, 4],
+  ] as const)(
+    'keeps Writing rows lighter than headings on %s',
+    (viewport, headingBlur, rowBlur) => {
+      const steps = createHomeSchedule().plan(
+        [
+          item(0, 'writing', { sequence: 'list', kind: 'heading' }),
+          item(1, 'writing', { sequence: 'list', kind: 'writing' }),
+        ],
+        { now: 0, viewport }
+      );
+      expect(steps).toMatchObject([
+        { blur: headingBlur, distance: 8 },
+        { blur: rowBlur, distance: 6 },
+      ]);
+    }
+  );
+
   it('starts Projects after every profile unit has started, with a larger section gap', () => {
     const plan = createHomeSchedule().plan(
       [

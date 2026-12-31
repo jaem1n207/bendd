@@ -3,7 +3,7 @@ import { CornerUpLeft } from 'lucide-react';
 import Link from 'next/link';
 
 import { FluidHover } from '@/components/ui/fluid-hover';
-import { Giscus } from '@/components/comments/giscus';
+import { Giscus } from '@/components/comments';
 import styles from '@/components/layout/mdx-layout.module.css';
 import {
   SeriesNavigationBottom,

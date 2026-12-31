@@ -1,17 +1,20 @@
-import { type Route } from 'next';
 import Link from 'next/link';
+import { type Route } from 'next';
+import { z } from 'zod';
 
 import { ExternalLink } from '@/components/ui/external-link';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
-export function MDXCustomLink({
+const LinkSchema = z.object({
+  href: z.string().min(1).optional(),
+  children: z.custom<React.ReactNode>(),
+});
+
+function CustomLink({
   href,
   children,
   ...props
-}: {
-  href?: Route<''> | string;
-  children: React.ReactNode;
-  [key: string]: any;
-}) {
+}: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   if (!href) {
     throw new Error('href is required for CustomLink');
   }
@@ -35,3 +38,5 @@ export function MDXCustomLink({
     </ExternalLink>
   );
 }
+
+export const MDXCustomLink = createMDXComponent(CustomLink, LinkSchema);

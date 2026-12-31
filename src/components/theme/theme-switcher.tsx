@@ -17,7 +17,9 @@ export function ThemeSwitcher() {
   const isTransitioningRef = useRef(false);
 
   const handleToggleTheme = () => {
-    if (isTransitioningRef.current) return;
+    if (isTransitioningRef.current) {
+      return;
+    }
 
     if (prefersReducedMotion || !canTransitionTheme()) {
       toggleTheme();
