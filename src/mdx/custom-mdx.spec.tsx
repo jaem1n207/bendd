@@ -23,3 +23,34 @@ test('protects inline code, linked code and fenced blocks from translation', asy
   expect(pre?.getAttribute('translate')).toBe('no');
   expect(pre?.classList.contains('notranslate')).toBe(true);
 });
+
+test('keeps MDX expressions enabled with dangerous globals blocked', async () => {
+  const content = await CustomMDX({ source: '' });
+  const { options, components } = content.props.children.props;
+  expect(options).toMatchObject({ blockJS: false, blockDangerousJS: true });
+
+  for (const [name, component] of Object.entries(components)) {
+    if (/^[A-Z]/.test(name)) {
+      expect(component, name).toHaveProperty('validated', true);
+    }
+  }
+});
+
+test('renders headings, steps and videos with native attributes', async () => {
+  const content = await CustomMDX({
+    source:
+      '## Setup\n\n<Steps>Start</Steps>\n\n<AutoplayVideo src="/clip.mp4" width={320} />\n\n<PreLoadVideo src="/film.mp4" />',
+  });
+  const stream = await renderToReadableStream(content);
+  const html = await new Response(stream).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+
+  expect(doc.querySelector('h2#setup a')?.getAttribute('href')).toBe('#setup');
+  expect(doc.querySelector('.bendd-steps')?.textContent).toBe('Start');
+  expect(doc.querySelector('video[autoplay]')?.getAttribute('width')).toBe(
+    '320'
+  );
+  expect(doc.querySelector('video[controls] source')?.getAttribute('src')).toBe(
+    '/film.mp4'
+  );
+});

@@ -1,11 +1,19 @@
-import { cn } from '@/lib/utils';
 import type { ComponentProps } from 'react';
+import { z } from 'zod';
+
+import { cn } from '@/lib/utils';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
 type VideoProps = Omit<ComponentProps<'video'>, 'src'> & {
   src?: string;
 };
 
-export function MDXAutoplayVideo({ src, className, ...props }: VideoProps) {
+const VideoSchema = z.object({
+  src: z.string().min(1).optional(),
+  className: z.string().optional(),
+});
+
+function AutoplayVideo({ src, className, ...props }: VideoProps) {
   return (
     <div className="relative my-3 h-auto w-full overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200">
       <video
@@ -22,7 +30,7 @@ export function MDXAutoplayVideo({ src, className, ...props }: VideoProps) {
   );
 }
 
-export function MDXPreLoadVideo({ src, className, ...props }: VideoProps) {
+function PreLoadVideo({ src, className, ...props }: VideoProps) {
   return (
     <div className="relative my-3 h-auto w-full overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200">
       <video
@@ -41,3 +49,7 @@ export function MDXPreLoadVideo({ src, className, ...props }: VideoProps) {
     </div>
   );
 }
+
+export const MDXAutoplayVideo = createMDXComponent(AutoplayVideo, VideoSchema);
+
+export const MDXPreLoadVideo = createMDXComponent(PreLoadVideo, VideoSchema);

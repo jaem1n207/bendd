@@ -1,7 +1,9 @@
 import Image from 'next/image';
 import type { ComponentProps } from 'react';
+import { z } from 'zod';
 
 import { cn } from '@/lib/utils';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
 type RoundedImageProps = Omit<
   ComponentProps<'img'>,
@@ -10,7 +12,13 @@ type RoundedImageProps = Omit<
   src?: string;
 };
 
-export function MDXRoundedImage({
+const ImageSchema = z.object({
+  src: z.string().min(1).optional(),
+  alt: z.string().optional(),
+  className: z.string().optional(),
+});
+
+function RoundedImage({
   className,
   alt = '',
   src,
@@ -49,3 +57,5 @@ export function MDXRoundedImage({
     />
   );
 }
+
+export const MDXRoundedImage = createMDXComponent(RoundedImage, ImageSchema);

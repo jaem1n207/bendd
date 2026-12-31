@@ -1,12 +1,19 @@
 'use client';
 
 import { useRef, type HTMLAttributes } from 'react';
+import { z } from 'zod';
 
 import { useScrollFade } from '@/hooks/use-scroll-fade';
 import { cn } from '@/lib/utils';
 import { CopyToClipboard } from '@/mdx/common/copy-to-clipboard/copy-to-clipboard';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
-export function MDXPre({
+const PreSchema = z.object({
+  className: z.string().optional(),
+  children: z.custom<React.ReactNode>(),
+});
+
+function Pre({
   children,
   className,
   ...props
@@ -42,3 +49,5 @@ export function MDXPre({
     </div>
   );
 }
+
+export const MDXPre = createMDXComponent(Pre, PreSchema);

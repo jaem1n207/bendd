@@ -2,13 +2,11 @@ import { createElement } from 'react';
 import { z } from 'zod';
 import { fromError } from 'zod-validation-error';
 
-type MDXComponent<T extends z.ZodType> = React.FC<z.infer<T>>;
-
-export function createMDXComponent<T extends z.ZodType>(
-  Component: React.FC<z.infer<T>>,
-  schema: T
-): MDXComponent<T> {
-  const MDXComponent: MDXComponent<T> = props => {
+export function createMDXComponent<Props extends object>(
+  Component: React.FC<Props>,
+  schema: z.ZodType<Props, z.ZodTypeDef, unknown>
+) {
+  const MDXComponent: React.FC<Props> = props => {
     const componentName =
       Component.displayName || Component.name || 'Unknown Component Name';
     validateProps(schema, props, componentName);
@@ -16,7 +14,7 @@ export function createMDXComponent<T extends z.ZodType>(
     return createElement(Component, props);
   };
 
-  return MDXComponent;
+  return Object.assign(MDXComponent, { validated: true as const });
 }
 
 function validateProps<T extends z.ZodType>(
