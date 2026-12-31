@@ -414,7 +414,7 @@ function AtlasScene() {
         <p className={styles.noScript}>
           Barcelona · 여행 사진첩{' '}
           <a href={prints[0].src}>
-            첫 번째 데모 사진 열기 <ChevronRight size={14} />
+            첫 번째 사진 열기 <ChevronRight size={14} />
           </a>
         </p>
       </noscript>

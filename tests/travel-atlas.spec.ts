@@ -552,7 +552,7 @@ test('첫 비행 건너뛰기, 사진 탐색과 같은 페이지 새로고침', 
   const viewer = page.getByRole('dialog');
   await expect(viewer).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  await expect(viewer.getByRole('heading')).toHaveText('Barri Gòtic');
+  await expect(viewer.getByRole('heading')).toHaveText('Downhill');
   await page.keyboard.press('Escape');
   await expect(photo).toBeFocused();
   await page.reload();
@@ -608,7 +608,7 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
     .getByRole('button', { name: 'London', exact: true })
     .press('Shift+Enter');
   const opener = page.getByRole('button', {
-    name: 'Elizabeth Tower 사진 열기',
+    name: 'Violet Hour 사진 열기',
   });
   await opener.click();
   const album = page.getByRole('dialog', { name: 'London 사진첩' });
@@ -617,7 +617,7 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
   await expect(
     album.getByRole('img', { name: 'Heathrow 활주로 배치 · EGLL' })
   ).toBeVisible();
-  await expect(album.getByRole('heading')).toHaveText('Elizabeth Tower');
+  await expect(album.getByRole('heading')).toHaveText('Violet Hour');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() => rail.evaluate(el => el.scrollLeft / el.clientWidth))
@@ -626,15 +626,16 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
     el.scrollTo({ left: el.clientWidth, behavior: 'instant' });
   });
   const second = film.getByRole('button', {
-    name: '02 St Paul’s 사진으로 이동',
+    name: '02 Phone Box 사진으로 이동',
   });
   await expect(second).toHaveAttribute('aria-pressed', 'true');
-  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
-  await expect(album.getByRole('link', { name: 'Mark Fosh' })).toBeVisible();
+  await expect(album.getByRole('heading')).toHaveText('Phone Box');
+  await expect(album.getByText('길모퉁이에서 만난 익숙한 빨강.')).toBeVisible();
+  await expect(album.getByText('데모 사진', { exact: false })).toHaveCount(0);
   await second.press('End');
-  await expect(
-    film.getByRole('button', { name: '04 London Eye 사진으로 이동' })
-  ).toBeFocused();
+  const exposures = film.locator('button[aria-pressed]');
+  const last = exposures.last();
+  await expect(last).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(album.getByRole('heading')).toHaveText('Tower Bridge');
   await rail.evaluate(async el => {
@@ -650,7 +651,7 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
     await moving;
     pick(2);
   });
-  await expect(album.getByRole('heading')).toHaveText('Elizabeth Tower');
+  await expect(album.getByRole('heading')).toHaveText('Violet Hour');
   await expect
     .poll(() =>
       rail.evaluate(async el => {
@@ -671,12 +672,12 @@ test('화면 회전 후에도 사진 제목, 필름 선택과 스크롤 위치�
     .poll(() => album.evaluate(el => el.scrollHeight - el.clientHeight))
     .toBe(0);
   await page.keyboard.press('ArrowLeft');
-  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
+  await expect(album.getByRole('heading')).toHaveText('Phone Box');
   await page.setViewportSize({ width: 844, height: 390 });
   await expect
     .poll(() => rail.evaluate(el => el.scrollLeft / el.clientWidth))
     .toBeCloseTo(1);
-  await expect(album.getByRole('heading')).toHaveText('St Paul’s');
+  await expect(album.getByRole('heading')).toHaveText('Phone Box');
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
   const cover = page.getByRole('button', { name: 'London 사진첩 열기' });
@@ -718,7 +719,7 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
   });
   expect(corner).toBeLessThan(1);
   const viewer = page.getByRole('dialog');
-  await expect(viewer.getByRole('heading')).toHaveText('Barri Gòtic');
+  await expect(viewer.getByRole('heading')).toHaveText('Downhill');
   await expect(viewer.locator('[data-moving-paper]')).toHaveCount(0);
   const join = await viewer.evaluate(el => {
     const sheet = el.querySelector('[data-sheet][aria-hidden="false"]')!;
@@ -778,7 +779,7 @@ test('지도 인화지의 모서리에서 확대하고 넘겨 본 사진의 지�
   expect(returning).toBe('Barceloneta 사진 열기');
   await expect(viewer).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Barri Gòtic 사진 열기' })
+    page.getByRole('button', { name: 'Downhill 사진 열기' })
   ).toBeFocused();
   await expect(page.locator('[data-in-transit]')).toHaveCount(0);
 });
@@ -798,7 +799,7 @@ test('일본 메뉴 키보드 탐색과 재생 중 모션 감소', async ({ page
   await page.getByRole('button', { name: /Osaka/ }).click();
   await expect(page.getByRole('main')).toHaveAttribute('data-mode', 'arrived');
   await expect(
-    page.getByRole('button', { name: 'Osaka Castle 사진 열기' })
+    page.getByRole('button', { name: 'Riverside 사진 열기' })
   ).toBeVisible();
 });
 
