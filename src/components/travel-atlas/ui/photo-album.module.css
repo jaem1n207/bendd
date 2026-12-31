@@ -266,13 +266,13 @@
   position: absolute;
   inset: 0;
   padding: var(--rim) var(--rim) calc(var(--caption-height) + var(--rim));
-  background: #c9c2b4 url('/travel-atlas/paper-grain.png');
+  background: hsl(40 16.3% 74.7%) url('/travel-atlas/paper-grain.png');
   box-shadow: 0 3px 9px hsl(var(--black) / 0.45);
   transform: translate(-2.4%, -0.5%) rotate(-4.6deg) scale(0.96);
 }
 .backPrint:first-child {
   z-index: 1;
-  background-color: #ded7ca;
+  background-color: hsl(39 23.3% 83.1%);
   transform: translate(2.4%, -1.4%) rotate(4deg) scale(0.98);
 }
 .backPrint img {
@@ -492,7 +492,11 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .light {
     /* The caption sits beside the print in landscape. */
-    mask-image: linear-gradient(to right, black 40%, rgb(0 0 0 / 0.32) 62%);
+    mask-image: linear-gradient(
+      to right,
+      hsl(0 0% 0%) 40%,
+      hsl(0 0% 0% / 0.32) 62%
+    );
   }
   .viewer {
     --rim: 7px;
