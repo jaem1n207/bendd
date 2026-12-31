@@ -87,6 +87,7 @@ export function createPrintDeck(
   let width = rail.scrollWidth / sheets.length;
   let pair: Pair | undefined;
   let releaseFrame = 0;
+  let releaseLeft = 0;
   let drag:
     | {
         id: number;
@@ -278,6 +279,7 @@ export function createPrintDeck(
         project(velocity, sheet.axis) / sheet.distance
       );
     const start = performance.now();
+    releaseLeft = rail.scrollLeft;
     const tick = (now: number) => {
       const elapsed = Math.max(0, now - start);
       if (elapsed >= motion.duration) {
@@ -425,12 +427,20 @@ export function createPrintDeck(
   }
 
   function read() {
-    if (heldForReturn || drag || releaseFrame) {
+    if (heldForReturn || drag) {
       return;
     }
     if (rail.scrollWidth / sheets.length !== width) {
       align();
       return;
+    }
+    if (releaseFrame) {
+      // A button has already moved the rail. Only new scroll input takes over.
+      if (rail.scrollLeft === releaseLeft) {
+        return;
+      }
+      stop();
+      scrolling = true;
     }
     const pos = bounded(position());
     const nearest = Math.round(pos);
@@ -457,7 +467,7 @@ export function createPrintDeck(
     scrub(Math.abs(pos - from));
   }
   function finish() {
-    if (heldForReturn || releaseFrame || drag) {
+    if (heldForReturn || drag) {
       return;
     }
     read();
@@ -470,18 +480,21 @@ export function createPrintDeck(
     if (heldForReturn || drag || e.button !== 0 || !e.isPrimary) {
       return;
     }
-    cancelAnimationFrame(releaseFrame);
-    releaseFrame = 0;
+    const caught =
+      !!pair &&
+      e.target instanceof Element &&
+      e.target.closest('[data-sheet]') === sheets[pair.from] &&
+      !!e.target.closest('img, [data-caption]');
+    if (caught) {
+      cancelAnimationFrame(releaseFrame);
+      releaseFrame = 0;
+    }
     drag = {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      origin: pair ? offset(pair) : { x: 0, y: 0 },
-      caught:
-        !!pair &&
-        e.target instanceof Element &&
-        e.target.closest('[data-sheet]') === sheets[pair.from] &&
-        !!e.target.closest('img, [data-caption]'),
+      origin: caught && pair ? offset(pair) : { x: 0, y: 0 },
+      caught,
       samples: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }],
       panning: false,
     };
@@ -509,6 +522,9 @@ export function createPrintDeck(
         dx * pair.axis.x + dy * pair.axis.y < 0
       ) {
         pair.committed = false;
+      } else if (pair && !pair.committed) {
+        // Keep the returning print's pose, but discard the cancelled target.
+        stop();
       }
       onPan();
     }
@@ -553,11 +569,11 @@ export function createPrintDeck(
     const held = drag;
     clearDrag();
     const path = pair;
-    if (!path) {
+    if (!path || releaseFrame) {
       return;
     }
-    const moved =
-      Math.hypot(held.x - e.clientX, held.y - e.clientY) >= FLICK_DISTANCE;
+    const stroke = { x: e.clientX - held.x, y: e.clientY - held.y };
+    const moved = Math.hypot(stroke.x, stroke.y) >= FLICK_DISTANCE;
     const velocity =
       e.type === 'pointerup' && moved
         ? releaseVelocity(held.samples, e.timeStamp)
@@ -570,13 +586,10 @@ export function createPrintDeck(
         ? Number(speed > 0)
         : Number(
             projected >= 0.5 ||
-              (held.origin.x === 0 &&
-                held.origin.y === 0 &&
-                path.progress * path.distance >= path.threshold &&
-                v >= 0) ||
+              (project(stroke, path.axis) >= path.threshold && v >= 0) ||
               (!moved && path.committed)
           );
-    if (path.from === path.to || e.type !== 'pointerup') {
+    if (!held.panning || path.from === path.to || e.type !== 'pointerup') {
       settle(Number(path.committed));
       return;
     }
