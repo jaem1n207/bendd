@@ -1,11 +1,11 @@
 .magic-move-debug-style .shiki-magic-move-move {
-  background: #8883;
+  background: hsl(0 0% 53.333% / 0.2);
 }
 .magic-move-debug-style .shiki-magic-move-enter-active {
-  background: rgba(92, 183, 47, 0.3);
+  background: hsl(100.147 59.13% 45.098% / 0.3);
 }
 .magic-move-debug-style .shiki-magic-move-leave-active {
-  background: rgba(183, 47, 47, 0.533);
+  background: hsl(0 59.13% 45.098% / 0.533);
 }
 
 /* Keep token movement on transform/opacity; never inherit transition: all. */

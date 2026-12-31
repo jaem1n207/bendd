@@ -60,9 +60,9 @@ const config = {
       },
       backgroundImage: {
         'navigation-highlight':
-          'linear-gradient(to right, rgba(0, 0, 0, 0), hsl(var(--gray-600)) 20%,hsl(var(--gray-900)) 67.19%, rgba(0, 0, 0, 0))',
+          'linear-gradient(to right, transparent, hsl(var(--gray-600)) 20%,hsl(var(--gray-900)) 67.19%, transparent)',
         'navigation-item-top-highlight':
-          'linear-gradient(to right, rgba(0, 0, 0, 0),hsl(var(--gray-400)) 20%,hsl(var(--gray-700)) 67.19%, rgba(0, 0, 0, 0))',
+          'linear-gradient(to right, transparent,hsl(var(--gray-400)) 20%,hsl(var(--gray-700)) 67.19%, transparent)',
         'navigation-item':
           'linear-gradient(to top right, hsl(var(--gray-200)), hsl(var(--gray-300)), hsl(var(--gray-200)), hsl(var(--gray-300)))',
       },

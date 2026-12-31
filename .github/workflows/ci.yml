@@ -37,6 +37,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Repository contracts
+        run: pnpm test:contracts
+
       - name: Typecheck
         run: pnpm check-types
 

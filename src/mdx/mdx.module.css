@@ -98,7 +98,7 @@
 
 .container :global([data-highlighted-chars]) {
   @apply bg-zinc-600/50 rounded;
-  box-shadow: 0 0 0 4px rgb(82 82 91 / 0.5);
+  box-shadow: 0 0 0 4px hsl(240 5.202% 33.922% / 0.5);
 }
 
 .container :global([data-chars-id]) {

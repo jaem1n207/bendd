@@ -1,0 +1,18 @@
+name: PR assignee
+
+on:
+  pull_request:
+    types:
+      [opened, reopened, synchronize, assigned, unassigned, ready_for_review]
+
+permissions: {}
+
+jobs:
+  assignee:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the maintainer
+        if: ${{ !contains(github.event.pull_request.assignees.*.login, 'jaem1n207') }}
+        run: |
+          echo "::error::PR 담당자에 jaem1n207을 추가하세요."
+          exit 1
