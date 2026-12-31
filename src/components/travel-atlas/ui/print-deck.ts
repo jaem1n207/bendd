@@ -1,4 +1,5 @@
 import {
+  DRAG_SLOP,
   type Edges,
   exitPath,
   FLICK_SPEED,
@@ -17,7 +18,6 @@ const UNCOVER = 0.4;
 const REST = { transform: 'none', opacity: 1 };
 type Pose = { transform: string; opacity: number };
 type Input = 'turn' | 'instant' | 'scrub';
-const DRAG_SLOP = 5;
 const FLICK_DISTANCE = 14;
 const clamp = (p: number) => Math.max(0, Math.min(1, p));
 

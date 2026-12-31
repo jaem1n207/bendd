@@ -1,5 +1,6 @@
 export const VELOCITY_WINDOW = 80;
 export const FLICK_SPEED = 0.55;
+export const DRAG_SLOP = 5;
 const clamp = (p: number) => Math.max(0, Math.min(1, p));
 export type Point = { x: number; y: number };
 export type Sample = Point & { time: number };
@@ -11,8 +12,23 @@ export type Edges = {
 };
 
 export function releaseVelocity(samples: Sample[], end: number): Point {
-  const first = samples[0],
-    last = samples[samples.length - 1];
+  const last = samples[samples.length - 1];
+  let first = samples[0];
+  // A quick pull back can fit entirely inside the velocity window. Measure
+  // from the last reversal once the new direction exceeds pointer jitter.
+  for (let i = samples.length - 2; i > 0; i--) {
+    const pivot = samples[i];
+    const prev = samples[i - 1];
+    const dx = last.x - pivot.x;
+    const dy = last.y - pivot.y;
+    if (
+      Math.hypot(dx, dy) > DRAG_SLOP &&
+      (pivot.x - prev.x) * dx + (pivot.y - prev.y) * dy < 0
+    ) {
+      first = pivot;
+      break;
+    }
+  }
   const ms = last.time - first.time;
   if (end - last.time > VELOCITY_WINDOW || ms <= 0) {
     return { x: 0, y: 0 };

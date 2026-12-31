@@ -142,3 +142,19 @@ test('버튼의 스크롤은 전환을 유지하고 직접 스크롤하면 새 �
   expect(selected()).toBe(2);
   expect(rail.scrollLeft).toBe(2 * width);
 });
+
+test.each([8, 9, 16])(
+  '되당긴 인화지는 이동 간격이 %ims여도 원래 장에 남는다',
+  ms => {
+    const { pointer, selected } = album();
+    pointer('down', 0);
+    for (const dx of [-18, -36, -65, -18]) {
+      vi.advanceTimersByTime(ms);
+      pointer('move', dx);
+    }
+    vi.advanceTimersByTime(1);
+    pointer('up', -18);
+    vi.advanceTimersByTime(600);
+    expect(selected()).toBe(0);
+  }
+);

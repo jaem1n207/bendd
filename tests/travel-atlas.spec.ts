@@ -1119,6 +1119,12 @@ test('처음 밀 때 맨 위 인화지만 움직이고 뒷장은 제자리에 �
       await expect(under).toBeVisible();
       await expect(under).toHaveCSS('opacity', '1');
     }
+    // Finish the stacking check at the origin. The deck tests replay the
+    // 18px release with controlled event timestamps at several input rates.
+    await pointer.move(195, 340);
+    await expect
+      .poll(async () => Math.abs((await center(front)) - start))
+      .toBeLessThan(1);
     await pointer.up();
     await expect(rail).not.toHaveAttribute('data-turning', '');
     await expect(front).toHaveAttribute('aria-hidden', 'false');
