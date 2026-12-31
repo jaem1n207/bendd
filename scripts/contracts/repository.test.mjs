@@ -119,7 +119,7 @@ test('commit hook validates the subject independently of the body', t => {
   }
 });
 
-test('workflow actions use commit pins and label jobs never check out PRs', () => {
+test('workflow actions use commit pins and avoid blocked public repo events', () => {
   for (const file of globSync('.github/workflows/*.{yml,yaml}')) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /^permissions:/m, file);
@@ -129,10 +129,22 @@ test('workflow actions use commit pins and label jobs never check out PRs', () =
         assert.match(action, /@[\da-f]{40}$/i, file + ' ' + action);
       }
     }
-    if (/\bpull_request_target\b/.test(source)) {
+    assert.doesNotMatch(source, /^\s*pull_request_target:/m, file);
+    if (/actions\/labeler@/i.test(source)) {
       assert.doesNotMatch(source, /actions\/checkout@/i, file);
     }
   }
+});
+
+test('the labeler runs on pull requests with writable tokens', () => {
+  const source = readFileSync('.github/workflows/labeler.yml', 'utf8');
+  assert.match(source, /^\s+pull_request:/m);
+  assert.match(
+    source,
+    /github\.event\.pull_request\.head\.repo\.full_name == github\.repository &&\s+github\.actor != 'dependabot\[bot\]'/
+  );
+  assert.match(source, /pull-requests: write/);
+  assert.match(source, /uses: actions\/labeler@/);
 });
 
 test('instruction pointers resolve to files in the checkout', () => {
