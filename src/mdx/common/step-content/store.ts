@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import type { StepData } from './step-data';
+import type { StepData } from '@/mdx/common/step-content/step-data';
 
 export type StepContentState = {
   stepsData: StepData<any>[];

@@ -1,4 +1,4 @@
-import { createWebMCPContentIndex } from '@/components/webmcp/lib/content-index';
+import { createWebMCPContentIndex } from '@/components/webmcp/server';
 
 export const dynamic = 'force-static';
 

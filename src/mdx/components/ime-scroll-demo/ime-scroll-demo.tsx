@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { ClientGate } from '@/components/client-gate';
-import { createMDXComponent } from '../../common/create-mdx-component';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
 const ImeScrollDemoSchema = z.object({
   initialText: z.string().optional().default(''),
@@ -14,7 +14,9 @@ const ImeScrollDemoSchema = z.object({
 type ImeScrollDemoProps = z.infer<typeof ImeScrollDemoSchema>;
 
 function isChromeBrowser(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') {
+    return false;
+  }
 
   const userAgent = window.navigator.userAgent;
   const isChrome = userAgent.includes('Chrome') && !userAgent.includes('Edg');
@@ -29,11 +31,15 @@ function useImeSafeScroll(
   const hasPendingSpaceRef = useRef(false);
 
   const ensureCaretVisible = useCallback(() => {
-    if (!inputRef.current) return;
+    if (!inputRef.current) {
+      return;
+    }
 
     const element = inputRef.current;
     const selectionStart = element.selectionStart;
-    if (selectionStart === null) return;
+    if (selectionStart === null) {
+      return;
+    }
 
     if (selectionStart === element.value.length) {
       element.scrollLeft = element.scrollWidth;

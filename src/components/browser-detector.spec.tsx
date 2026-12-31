@@ -1,7 +1,10 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { BrowserDetector, getBrowserClassName } from './browser-detector';
+import {
+  BrowserDetector,
+  getBrowserClassName,
+} from '@/components/browser-detector';
 
 const UA = {
   chromeWindows:

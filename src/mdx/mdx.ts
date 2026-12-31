@@ -3,7 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { type Route } from 'next';
 
-import type { ArticleInfo } from '@/components/article/types/article';
+import type { ArticleInfo } from '@/components/article';
 import { getSeriesBadges } from '@/lib/series';
 
 const MetadataSchema = z
@@ -202,7 +202,9 @@ export const sortByDateDesc = (
     const dateDiff =
       new Date(b.metadata.publishedAt).getTime() -
       new Date(a.metadata.publishedAt).getTime();
-    if (dateDiff !== 0) return dateDiff;
+    if (dateDiff !== 0) {
+      return dateDiff;
+    }
     return (b.metadata.seriesOrder ?? 0) - (a.metadata.seriesOrder ?? 0);
   });
 

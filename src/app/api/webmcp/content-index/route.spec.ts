@@ -2,9 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { GET } from '@/app/api/webmcp/content-index/route';
-import { createWebMCPContentIndex } from '@/components/webmcp/lib/content-index';
+import { createWebMCPContentIndex } from '@/components/webmcp/server';
 
-vi.mock('@/components/webmcp/lib/content-index', () => ({
+vi.mock('@/components/webmcp/server', () => ({
   createWebMCPContentIndex: vi.fn(() => [
     {
       type: 'article',

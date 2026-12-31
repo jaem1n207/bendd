@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AtlasBoardingPass } from '@/components/home/ui/atlas-boarding-pass';
 import { useSoundStore } from '@/components/sound';
-import { createCabinAudio } from '@/components/travel-atlas/lib/cabin-audio';
+import { createCabinAudio } from '@/components/travel-atlas';
 
 const router = vi.hoisted(() => ({ prefetch: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));

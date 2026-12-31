@@ -9,7 +9,11 @@ import CraftSeries, {
   generateStaticParams as craftParams,
 } from '@/app/craft/series/[id]/page';
 import ArticlePage from '@/app/article/[slug]/page';
-import CraftPage from '@/app/craft/[slug]/page';
+import CraftPage, {
+  generateMetadata as craftDetailMetadata,
+} from '@/app/craft/[slug]/page';
+import sitemap from '@/app/sitemap';
+import { siteMetadata } from '@/lib/site-metadata';
 
 const source = vi.hoisted(() => ({
   readError: undefined as Error | undefined,
@@ -36,7 +40,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('NOT_FOUND');
   },
 }));
-vi.mock('@/components/layout/mdx', () => ({ MdxLayout: () => null }));
+vi.mock('@/components/layout', () => ({ MdxLayout: () => null }));
 
 function article(series: string): Article {
   return {
@@ -59,6 +63,22 @@ beforeEach(() => {
   source.articles = [];
   source.crafts = [];
 });
+
+it('keeps the series folder out of Craft detail URLs', async () => {
+  const post = article('synchronize-tab-scrolling');
+  source.crafts = [post];
+  const metadata = await craftDetailMetadata({
+    params: Promise.resolve({ slug: post.slug }),
+  });
+  const url = `${siteMetadata.siteUrl}/craft/${post.slug}`;
+  expect(metadata.alternates.canonical).toBe(url);
+  expect(metadata.openGraph.url).toBe(url);
+  expect(sitemap()).toContainEqual({
+    url,
+    lastModified: post.metadata.publishedAt,
+  });
+});
+
 describe.each([
   {
     kind: 'article',

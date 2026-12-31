@@ -80,7 +80,9 @@ export function transitionTheme({
 
   let finished = false;
   const finish = () => {
-    if (finished) return;
+    if (finished) {
+      return;
+    }
     finished = true;
     killTransitions?.remove();
     overlay.remove();

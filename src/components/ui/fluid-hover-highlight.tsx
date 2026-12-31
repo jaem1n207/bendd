@@ -84,11 +84,9 @@ export function toTarget(rect: ItemRect) {
  * none. Exported for the unit test.
  */
 export function resolveHighlightTransition(
-  transition: Transition | false | undefined,
-  reduceMotion: boolean
+  transition: Transition | false | undefined
 ): Transition {
-  const positional =
-    transition === false || reduceMotion ? snap : transition ?? spring.fast;
+  const positional = transition === false ? snap : transition ?? spring.fast;
   return { ...positional, opacity: fade };
 }
 
@@ -134,7 +132,9 @@ export function FluidHoverHighlight(props: FluidHoverHighlightProps) {
           initial={{ opacity: 0, ...toTarget(from ?? rect) }}
           animate={{ opacity: 1, ...toTarget(rect) }}
           exit={{ opacity: 0, transition: spring.fast.exit }}
-          transition={resolveHighlightTransition(transition, reduceMotion)}
+          transition={resolveHighlightTransition(
+            reduceMotion ? false : transition
+          )}
         />
       )}
     </AnimatePresence>

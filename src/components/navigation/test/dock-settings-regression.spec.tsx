@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { DockDemo } from '@/components/home/ui/dock-demo';
+import { DockDemo } from '@/components/home';
 import { DockMotionMode } from '@/components/navigation/consts/dock';
 import { createDockMotion } from '@/components/navigation/lib/dock-motion';
 import { NavigationItemTooltip } from '@/components/navigation/ui/navigation-item-tooltip';

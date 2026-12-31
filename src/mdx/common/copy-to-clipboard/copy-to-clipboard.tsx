@@ -16,7 +16,9 @@ export const CopyToClipboard = ({
   const [isCopied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!isCopied) return;
+    if (!isCopied) {
+      return;
+    }
     const timerId = setTimeout(() => {
       setCopied(false);
     }, 2000);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ensureLocalStorage } from './ensure-local-storage';
+import { ensureLocalStorage } from '@/mdx/lib/ensure-local-storage';
 
 describe('ensureLocalStorage', () => {
   let originalLocalStorage: Storage | undefined;

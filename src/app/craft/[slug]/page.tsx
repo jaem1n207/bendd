@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 
-import { MdxLayout } from '@/components/layout/mdx';
+import { MdxLayout } from '@/components/layout';
 import { getOpenGraphVideos } from '@/lib/open-graph-video';
 import { siteMetadata } from '@/lib/site-metadata';
 import { findBySlug, readCraftArticles } from '@/mdx/mdx';

@@ -1,3 +1,4 @@
+import { contracts } from './scripts/contracts/lint.mjs';
 import { defineConfig } from 'eslint/config';
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import prettier from 'eslint-config-prettier';
@@ -42,4 +43,22 @@ export default defineConfig([
     files: ['**/*.spec.ts'],
   },
   prettier,
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { bendd: { rules: { contracts } } },
+    rules: {
+      'bendd/contracts': 'error',
+      curly: ['error', 'all'],
+      'no-restricted-syntax': [
+        'error',
+        'TSAsExpression > TSAnyKeyword',
+        'FunctionDeclaration[id.name=/^.{30}/]',
+        'FunctionDeclaration > Identifier.params > TSTypeAnnotation > TSBooleanKeyword',
+      ],
+      'no-warning-comments': [
+        'error',
+        { terms: ['@ts-ignore'], location: 'anywhere' },
+      ],
+    },
+  },
 ]);

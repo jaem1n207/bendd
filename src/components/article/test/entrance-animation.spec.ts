@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getPreviousPathname } from '@/components/navigation';
-import { shouldPlayEntranceAnimation } from '../lib/entrance-animation';
+import { shouldPlayEntranceAnimation } from '@/components/article/lib/entrance-animation';
 
 vi.mock('@/components/navigation', () => ({
   getPreviousPathname: vi.fn(),

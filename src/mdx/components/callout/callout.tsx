@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { cn } from '@/lib/utils';
 
-import { createMDXComponent } from '../../common/create-mdx-component';
+import { createMDXComponent } from '@/mdx/common/create-mdx-component';
 
 const TypeToEmoji = {
   info: '💡',

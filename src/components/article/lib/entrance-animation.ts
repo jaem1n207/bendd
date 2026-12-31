@@ -12,7 +12,9 @@ import { getPreviousPathname } from '@/components/navigation';
  */
 export function shouldPlayEntranceAnimation(listPathname: string): boolean {
   const previous = getPreviousPathname(listPathname);
-  if (!previous) return true;
+  if (!previous) {
+    return true;
+  }
 
   // '/article-foo'처럼 접두사만 같은 형제 경로를 하위 경로로 오인하지 않도록
   // 경계 문자('/')까지 포함해 비교한다

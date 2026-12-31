@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // 모듈 스코프 상태가 테스트 간에 공유되지 않도록 매번 새로 로드한다
 async function loadFreshModule() {
   vi.resetModules();
-  return import('../model/pathname-history');
+  return import('@/components/navigation/model/pathname-history');
 }
 
 describe('pathname-history', () => {

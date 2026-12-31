@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
-import { recordPathname } from '../model/pathname-history';
+import { recordPathname } from '@/components/navigation/model/pathname-history';
 
 /**
  * 루트 레이아웃에 마운트되어 모든 경로 변경을 기록하는 null 컴포넌트.
